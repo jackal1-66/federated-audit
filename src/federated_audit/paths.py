@@ -6,6 +6,7 @@ and never builds absolute paths itself.
 """
 
 import os
+import tempfile
 from pathlib import Path
 
 ENV_VAR = "FEDERATED_AUDIT_HOME"
@@ -56,10 +57,10 @@ def ensure_writable() -> Path:
     """Create the artefact root if needed and fail early if it cannot be written."""
     root = home()
     root.mkdir(parents=True, exist_ok=True)
-    probe = root / ".write-probe"
     try:
-        probe.touch()
-        probe.unlink()
+        # A uniquely named probe: concurrent processes must not delete each other's.
+        with tempfile.NamedTemporaryFile(dir=root, prefix=".write-probe-"):
+            pass
     except OSError as exc:
         raise RuntimeError(f"{ENV_VAR}={root} is not writable: {exc}") from exc
     return root

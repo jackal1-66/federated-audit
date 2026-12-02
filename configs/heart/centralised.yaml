@@ -1,0 +1,9 @@
+# Pooled training: 50 epochs over the pooled training set (FLamby's pooled baseline).
+name: heart-centralised
+dataset: {name: heart}
+model: {name: logistic}
+mode: centralised
+rounds: 1
+local: {epochs: 50, batch_size: 4, lr: 0.001, optimizer: adam}
+device: cpu
+cpu_threads: 1

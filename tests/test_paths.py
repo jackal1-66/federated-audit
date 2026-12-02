@@ -1,4 +1,5 @@
 import os
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -35,3 +36,13 @@ def test_ensure_writable_creates_root(monkeypatch: pytest.MonkeyPatch, tmp_path:
     assert paths.ensure_writable() == root
     assert root.is_dir()
     assert list(root.iterdir()) == []
+
+
+def test_ensure_writable_is_safe_when_called_concurrently(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv(paths.ENV_VAR, str(tmp_path))
+    with ThreadPoolExecutor(16) as pool:
+        results = list(pool.map(lambda _: paths.ensure_writable(), range(200)))
+    assert results == [tmp_path] * 200
+    assert list(tmp_path.iterdir()) == []

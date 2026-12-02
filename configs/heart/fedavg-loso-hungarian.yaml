@@ -1,0 +1,12 @@
+# Leave-one-site-out: FedAvg on three hospitals, evaluated on all four.
+name: heart-fedavg-loso-hungarian
+dataset: {name: heart}
+model: {name: logistic}
+mode: federated
+aggregator: {name: fedavg}
+rounds: 15
+local: {steps: 100, batch_size: 4, lr: 0.001, optimizer: adam}
+eval_every: 1
+holdout_site: hungarian
+device: cpu
+cpu_threads: 1

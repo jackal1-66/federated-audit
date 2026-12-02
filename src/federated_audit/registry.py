@@ -1,0 +1,67 @@
+"""Name -> implementation tables for datasets, models and aggregators.
+
+To add a dataset, model or aggregator, implement it and register it here.
+"""
+
+from collections.abc import Callable
+from typing import Literal
+
+from torch import nn
+
+from federated_audit import paths
+from federated_audit.aggregators.base import Aggregator
+from federated_audit.aggregators.fedavg import FedAvg
+from federated_audit.config import AggregatorConfig, DatasetConfig, ModelConfig
+from federated_audit.data import dirichlet, heart, isic, synthetic
+from federated_audit.data.base import FederatedDataset
+from federated_audit.fl.losses import FocalLoss, default_loss
+from federated_audit.models import tabular, vision
+
+Normalisation = Literal["site", "pooled"]
+
+_DATASETS: dict[str, Callable[[Normalisation], FederatedDataset]] = {
+    "heart": lambda norm: heart.load(paths.data_dir() / "heart", norm),
+    "synthetic": lambda norm: synthetic.load(),
+    "isic2019": lambda norm: isic.load(paths.data_dir() / "isic2019"),
+}
+
+_INPUT_DIMS = {"heart": heart.NUM_FEATURES, "synthetic": synthetic.NUM_FEATURES}
+
+_AGGREGATORS: dict[str, Callable[..., Aggregator]] = {
+    "fedavg": FedAvg,
+}
+
+
+def dataset(cfg: DatasetConfig, seed: int, normalisation: Normalisation) -> FederatedDataset:
+    if cfg.name not in _DATASETS:
+        raise KeyError(f"unknown dataset {cfg.name!r}; known: {sorted(_DATASETS)}")
+    data = _DATASETS[cfg.name](normalisation)
+    if cfg.split == "dirichlet":
+        if cfg.alpha is None or cfg.num_clients is None:
+            raise ValueError("dirichlet split needs alpha and num_clients")
+        data = dirichlet.split(data, cfg.num_clients, cfg.alpha, seed)
+    return data
+
+
+def model_fn(cfg: ModelConfig, data: FederatedDataset) -> Callable[[], nn.Module]:
+    outputs = 1 if data.task == "binary" else data.num_classes
+    base = data.name.split("-")[0]
+    if cfg.name == "logistic":
+        return lambda: tabular.logistic(_INPUT_DIMS[base], outputs)
+    if cfg.name == "mlp":
+        return lambda: tabular.mlp(_INPUT_DIMS[base], cfg.hidden, outputs)
+    if cfg.name == "efficientnet":
+        return lambda: vision.efficientnet(outputs)
+    raise KeyError(f"unknown model {cfg.name!r}")
+
+
+def loss(data: FederatedDataset) -> nn.Module:
+    if data.name.split("-")[0] == "isic2019":
+        return FocalLoss(isic.FOCAL_ALPHA, gamma=2.0)
+    return default_loss(data.task)
+
+
+def aggregator(cfg: AggregatorConfig) -> Aggregator:
+    if cfg.name not in _AGGREGATORS:
+        raise KeyError(f"unknown aggregator {cfg.name!r}; known: {sorted(_AGGREGATORS)}")
+    return _AGGREGATORS[cfg.name](**cfg.params)

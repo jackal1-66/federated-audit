@@ -1,0 +1,12 @@
+# FLamby's Fed-Heart-Disease benchmark settings: logistic regression, Adam lr 1e-3,
+# batch 4, 100 local steps per round; 15 rounds matches 50 pooled epochs.
+name: heart-fedavg
+dataset: {name: heart}
+model: {name: logistic}
+mode: federated
+aggregator: {name: fedavg}
+rounds: 15
+local: {steps: 100, batch_size: 4, lr: 0.001, optimizer: adam}
+eval_every: 1
+device: cpu
+cpu_threads: 1

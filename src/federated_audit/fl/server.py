@@ -8,8 +8,6 @@ import torch
 from torch import nn
 
 from federated_audit.aggregators.base import Aggregator, ClientUpdate, State
-from federated_audit.data.base import Task
-from federated_audit.eval import metrics
 from federated_audit.fl.client import Client
 from federated_audit.fl.messages import Channel, Message, MessageError
 from federated_audit.seeding import derive_seed
@@ -82,21 +80,3 @@ class Server:
         if not isinstance(n, int) or isinstance(n, bool) or n <= 0:
             raise MessageError(f"{client} reported an invalid sample count {n!r}")
         return ClientUpdate(client, msg.tensors, n)
-
-    def evaluate(self, task: Task) -> dict[str, dict[str, float]]:
-        """Per-site and pooled test metrics of the current global model.
-
-        This is a measurement taken by the experiment harness, not protocol traffic, so
-        it does not go through the channel.
-        """
-        out: dict[str, dict[str, float]] = {}
-        all_scores, all_labels = [], []
-        for client in self.clients:
-            site_metrics, (scores, labels) = client.evaluate(self.state)
-            out[client.name] = site_metrics
-            all_scores.append(scores)
-            all_labels.append(labels)
-        out["pooled"] = metrics.compute(
-            task, np.concatenate(all_scores), np.concatenate(all_labels)
-        )
-        return out

@@ -8,6 +8,7 @@ each site is split 66/34 with a fixed seed. Features are standardised with the t
 statistics of the site they belong to, or of the pooled training set for centralised runs.
 """
 
+import urllib.request
 from pathlib import Path
 from typing import Literal
 
@@ -20,6 +21,7 @@ from torch.utils.data import Dataset
 from federated_audit.data.base import FederatedDataset, Site
 
 SITES = ("cleveland", "hungarian", "switzerland", "va")
+BASE_URL = "https://archive.ics.uci.edu/ml/machine-learning-databases/heart-disease/"
 NUM_FEATURES = 13
 
 _NUMERIC_COLUMNS = [
@@ -81,6 +83,15 @@ def _split(labels: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
 
 def _standardise(x: np.ndarray, mean: np.ndarray, std: np.ndarray) -> torch.Tensor:
     return torch.from_numpy((x - mean) / (std + _STD_EPS))
+
+
+def prepare(data_dir: Path) -> None:
+    """Download the four processed site files from the UCI repository (CC BY 4.0)."""
+    data_dir.mkdir(parents=True, exist_ok=True)
+    for name in SITES:
+        dest = data_dir / f"processed.{name}.data"
+        if not dest.is_file():
+            urllib.request.urlretrieve(f"{BASE_URL}processed.{name}.data", dest)
 
 
 def load(data_dir: Path, normalisation: Literal["site", "pooled"] = "site") -> FederatedDataset:

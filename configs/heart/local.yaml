@@ -1,0 +1,9 @@
+# Each hospital alone, same total number of local steps as federated (15 x 100).
+name: heart-local
+dataset: {name: heart}
+model: {name: logistic}
+mode: local
+rounds: 15
+local: {steps: 100, batch_size: 4, lr: 0.001, optimizer: adam}
+device: cpu
+cpu_threads: 1

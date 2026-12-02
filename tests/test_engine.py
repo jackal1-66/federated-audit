@@ -103,3 +103,12 @@ def test_same_seed_same_result() -> None:
     a, b = run(), run()
     for k in a:
         assert torch.equal(a[k], b[k])
+
+
+def test_fixed_steps_cycle_through_the_data() -> None:
+    model = _model()
+    site = _site("a", 10, 1)
+    cfg = LocalConfig(steps=7, batch_size=4, lr=0.1)  # 3 batches per pass
+    assert train(model, site.train, cfg, "binary", torch.Generator(), CPU) == 7
+    cfg = LocalConfig(epochs=2, batch_size=4, lr=0.1)
+    assert train(model, site.train, cfg, "binary", torch.Generator(), CPU) == 6
