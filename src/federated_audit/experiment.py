@@ -104,14 +104,20 @@ def run(cfg: ExperimentConfig, seed: int) -> tuple[dict[str, Any], Predictions]:
     return record, preds
 
 
-def _federated(
+def train_federated(
     cfg: ExperimentConfig,
     seed: int,
     data: FederatedDataset,
     model_fn: Callable[[], nn.Module],
     criterion: nn.Module,
     device: torch.device,
-) -> tuple[dict[str, dict[str, float]], Predictions, list[dict[str, Any]]]:
+    evaluate_rounds: bool = True,
+) -> tuple[Server, list[Client], list[dict[str, Any]], dict[str, Any]]:
+    """Build clients (honest, malicious, DP) and the server, and run all rounds.
+
+    Returns the trained server and clients, the per-round log and the resolved privacy
+    parameters.
+    """
     if cfg.holdout_site is not None:
         data.site(cfg.holdout_site)  # raises if unknown
     training_sites = [s for s in data.sites if s.name != cfg.holdout_site]
@@ -171,12 +177,26 @@ def _federated(
         entry["bytes_down"] = sum(
             n for (rr, _, d), n in server.channel.traffic.items() if rr == r and d == "down"
         )
-        if (r + 1) % cfg.eval_every == 0 or r == cfg.rounds - 1:
+        last = r == cfg.rounds - 1
+        if evaluate_rounds and ((r + 1) % cfg.eval_every == 0 or last):
             entry["metrics"], _ = _evaluate_federated(model, data, clients, server, cfg, device)
         log.append(entry)
+    return server, clients, log, privacy
+
+
+def _federated(
+    cfg: ExperimentConfig,
+    seed: int,
+    data: FederatedDataset,
+    model_fn: Callable[[], nn.Module],
+    criterion: nn.Module,
+    device: torch.device,
+) -> tuple[dict[str, dict[str, float]], Predictions, list[dict[str, Any]]]:
+    server, clients, log, privacy = train_federated(cfg, seed, data, model_fn, criterion, device)
+    model = model_fn().to(device)
     final, preds = _evaluate_federated(model, data, clients, server, cfg, device)
-    if attack is not None and attack.kind == "backdoor":
-        asr = _attack_success_rate(model, data, clients, server, attack, cfg, device)
+    if cfg.attack is not None and cfg.attack.kind == "backdoor":
+        asr = _attack_success_rate(model, data, clients, server, cfg.attack, cfg, device)
         final["attack"] = {"asr": asr}
     if privacy:
         final["privacy"] = privacy
