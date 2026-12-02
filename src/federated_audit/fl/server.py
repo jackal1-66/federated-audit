@@ -75,21 +75,26 @@ class Server:
         return log
 
     def _validate(self, msg: Message, client: str, r: int) -> ClientUpdate:
-        if msg.kind != "update" or msg.sender != client or msg.round != r:
-            raise MessageError(f"unexpected message from {client}: {msg.kind} round {msg.round}")
-        delta = unpack(msg.tensors, "delta/")
-        extras = unpack(msg.tensors, "extra/")
-        if len(delta) + len(extras) != len(msg.tensors):
-            raise MessageError(f"{client} sent tensors outside the delta/ and extra/ namespaces")
-        if not delta or not delta.keys() <= self.state.keys():
-            raise MessageError(f"{client} sent a delta with unknown or no parameter names")
-        for name, t in [*delta.items(), *extras.items()]:
-            if not torch.isfinite(t.float()).all():
-                raise MessageError(f"{client}: non-finite values in {name!r}")
-        for name, t in delta.items():
-            if t.shape != self.state[name].shape:
-                raise MessageError(f"{client}: wrong shape for {name!r}")
-        n = msg.meta.get("num_samples")
-        if not isinstance(n, int) or isinstance(n, bool) or n <= 0:
-            raise MessageError(f"{client} reported an invalid sample count {n!r}")
-        return ClientUpdate(client, delta, n, extras)
+        return validate_update(msg, client, r, self.state)
+
+
+def validate_update(msg: Message, client: str, r: int, state: State) -> ClientUpdate:
+    """Check a client's reply before it is aggregated; raise ``MessageError`` otherwise."""
+    if msg.kind != "update" or msg.sender != client or msg.round != r:
+        raise MessageError(f"unexpected message from {client}: {msg.kind} round {msg.round}")
+    delta = unpack(msg.tensors, "delta/")
+    extras = unpack(msg.tensors, "extra/")
+    if len(delta) + len(extras) != len(msg.tensors):
+        raise MessageError(f"{client} sent tensors outside the delta/ and extra/ namespaces")
+    if not delta or not delta.keys() <= state.keys():
+        raise MessageError(f"{client} sent a delta with unknown or no parameter names")
+    for name, t in [*delta.items(), *extras.items()]:
+        if not torch.isfinite(t.float()).all():
+            raise MessageError(f"{client}: non-finite values in {name!r}")
+    for name, t in delta.items():
+        if t.shape != state[name].shape:
+            raise MessageError(f"{client}: wrong shape for {name!r}")
+    n = msg.meta.get("num_samples")
+    if not isinstance(n, int) or isinstance(n, bool) or n <= 0:
+        raise MessageError(f"{client} reported an invalid sample count {n!r}")
+    return ClientUpdate(client, delta, n, extras)

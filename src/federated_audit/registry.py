@@ -28,6 +28,13 @@ _DATASETS: dict[str, Callable[[Normalisation], FederatedDataset]] = {
     "isic2019": lambda norm: isic.load(paths.data_dir() / "isic2019"),
 }
 
+# name -> (task, number of classes); lets a server build the model without any data
+DATASET_INFO: dict[str, tuple[Literal["binary", "multiclass"], int]] = {
+    "heart": ("binary", 2),
+    "synthetic": ("binary", 2),
+    "isic2019": ("multiclass", len(isic.CLASSES)),
+}
+
 _INPUT_DIMS = {"heart": heart.NUM_FEATURES, "synthetic": synthetic.NUM_FEATURES}
 
 _AGGREGATORS: dict[str, Callable[..., Aggregator]] = {
@@ -41,14 +48,29 @@ _AGGREGATORS: dict[str, Callable[..., Aggregator]] = {
 }
 
 
-def dataset(cfg: DatasetConfig, normalisation: Normalisation) -> FederatedDataset:
+def descriptor(cfg: DatasetConfig) -> FederatedDataset:
+    """A dataset with no sites, carrying only what is needed to build the model."""
+    task, classes = DATASET_INFO[cfg.name]
+    return FederatedDataset(cfg.name, (), task, classes)
+
+
+def dataset(
+    cfg: DatasetConfig, normalisation: Normalisation, sites: tuple[str, ...] | None = None
+) -> FederatedDataset:
     if cfg.name not in _DATASETS:
         raise KeyError(f"unknown dataset {cfg.name!r}; known: {sorted(_DATASETS)}")
-    data = _DATASETS[cfg.name](normalisation)
+    if sites is not None and cfg.name == "heart" and cfg.split == "natural":
+        data = heart.load(paths.data_dir() / "heart", normalisation, sites)
+    else:
+        data = _DATASETS[cfg.name](normalisation)
     if cfg.split == "dirichlet":
         if cfg.alpha is None or cfg.num_clients is None:
             raise ValueError("dirichlet split needs alpha and num_clients")
         data = dirichlet.split(data, cfg.num_clients, cfg.alpha, cfg.split_seed)
+    if sites is not None:
+        data = FederatedDataset(
+            data.name, tuple(data.site(s) for s in sites), data.task, data.num_classes
+        )
     return data
 
 

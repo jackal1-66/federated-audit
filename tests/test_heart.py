@@ -89,3 +89,12 @@ def test_counts_match_published_split() -> None:
     counts = {s.name: (len(s.train), len(s.test)) for s in data.sites}
     assert counts == PUBLISHED_COUNTS
     assert sum(a + b for a, b in counts.values()) == 740
+
+
+def test_a_single_site_loads_from_its_own_file_only(fake_heart_dir: Path) -> None:
+    full = heart.load(fake_heart_dir)
+    for other in ("cleveland", "hungarian", "switzerland"):
+        (fake_heart_dir / f"processed.{other}.data").unlink()
+    alone = heart.load(fake_heart_dir, sites=("va",))
+    assert [s.name for s in alone.sites] == ["va"]
+    assert torch.equal(alone.sites[0].train.features, full.site("va").train.features)  # type: ignore[attr-defined]

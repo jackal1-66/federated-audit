@@ -10,11 +10,15 @@ import argparse
 import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
 from federated_audit import paths
+
+if TYPE_CHECKING:
+    from federated_audit.config import ExperimentConfig
+    from federated_audit.deploy.transport import MqttNode
 
 
 def _run_one(raw: dict[str, Any], seed: int) -> str:
@@ -142,6 +146,100 @@ def _inversion(args: argparse.Namespace) -> int:
     return 0
 
 
+def _single(path: Path) -> "ExperimentConfig":
+    from federated_audit import config
+
+    configs = config.load(path)
+    if len(configs) != 1:
+        raise SystemExit(f"{path}: deployment needs a config without a grid")
+    return configs[0]
+
+
+def _node(args: argparse.Namespace, name: str) -> "MqttNode":
+    from federated_audit.deploy.transport import MqttNode
+
+    host, port = args.broker.rsplit(":", 1)
+    return MqttNode(name, host, int(port), args.pki)
+
+
+def _serve(args: argparse.Namespace) -> int:
+    import json
+
+    from federated_audit import records
+    from federated_audit.deploy import node
+    from federated_audit.fl.client import pack
+    from federated_audit.fl.messages import Message, encode
+
+    cfg = _single(args.config)
+    seed = cfg.seeds[0]
+    mqtt = _node(args, "server")
+    try:
+        state, log = node.serve(cfg, args.sites, mqtt, seed, args.timeout)
+    finally:
+        mqtt.close()
+    out = paths.runs_dir() / f"{cfg.name}--deployed" / f"seed{seed}"
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "final_model.bin").write_bytes(
+        encode(Message("model", cfg.rounds, "server", tensors=pack(state, "model/")))
+    )
+    (out / "deploy.json").write_text(
+        json.dumps(
+            {
+                "config": cfg.model_dump(mode="json"),
+                "sites": args.sites,
+                "rounds": log,
+                "provenance": records.provenance(),
+            },
+            indent=1,
+        )
+    )
+    total = sum(e["seconds"] for e in log)
+    print(f"{cfg.name}: {cfg.rounds} rounds in {total:.1f} s; final model in {out}")
+    return 0
+
+
+def _join(args: argparse.Namespace) -> int:
+    from federated_audit.deploy import node
+
+    cfg = _single(args.config)
+    mqtt = _node(args, args.site)
+    try:
+        rounds = node.join(cfg, args.site, mqtt, cfg.seeds[0], args.timeout)
+    finally:
+        mqtt.close()
+    print(f"{args.site}: served {rounds} rounds")
+    return 0
+
+
+def _deploy_check(args: argparse.Namespace) -> int:
+    import numpy as np
+
+    from federated_audit import experiment, records, registry
+    from federated_audit.eval.evaluate import evaluate
+    from federated_audit.fl.client import unpack
+    from federated_audit.fl.messages import decode
+
+    cfg = _single(args.config)
+    seed = cfg.seeds[0]
+    state = unpack(
+        decode(
+            (
+                paths.runs_dir() / f"{cfg.name}--deployed" / f"seed{seed}" / "final_model.bin"
+            ).read_bytes()
+        ).tensors,
+        "model/",
+    )
+    data = registry.dataset(cfg.dataset, "site")
+    model = registry.model_fn(cfg.model, data)()
+    model.load_state_dict(state)
+    scores, preds = evaluate(model, data.sites, data.task, experiment.device_for(cfg))
+    _, simulated = records.load(cfg.name, seed)
+    gap = max(float(np.abs(preds[s][0] - simulated[s][0]).max()) for s in simulated)
+    print(f"deployed model: site-macro {scores['site_macro']}")
+    print(f"largest difference from the simulated run's test predictions: {gap:.3g}")
+    return 0 if gap <= args.tolerance else 1
+
+
 def _prepare(args: argparse.Namespace) -> int:
     from federated_audit.data import heart, isic
 
@@ -222,6 +320,25 @@ def main(argv: list[str] | None = None) -> int:
     inv.add_argument("--iterations", type=int, default=2000)
     inv.add_argument("--out", type=Path, default=Path("results"))
     inv.set_defaults(func=_inversion)
+
+    for name, func, help_ in (
+        ("serve", _serve, "run the federated server over MQTT"),
+        ("join", _join, "run one client over MQTT"),
+    ):
+        cmd = sub.add_parser(name, help=help_)
+        cmd.add_argument("config", type=Path)
+        cmd.add_argument("--broker", default="broker:8883")
+        cmd.add_argument("--pki", type=Path, default=Path("/pki"))
+        cmd.add_argument("--timeout", type=float, default=600.0)
+        cmd.set_defaults(func=func)
+        if name == "serve":
+            cmd.add_argument("--sites", nargs="+", required=True)
+        else:
+            cmd.add_argument("--site", required=True)
+    check = sub.add_parser("deploy-check", help="compare a deployed run with its simulation")
+    check.add_argument("config", type=Path)
+    check.add_argument("--tolerance", type=float, default=0.0)
+    check.set_defaults(func=_deploy_check)
 
     prep = sub.add_parser("prepare", help="download and preprocess a dataset")
     prep.add_argument("dataset", choices=["heart", "isic2019"])

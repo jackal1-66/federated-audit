@@ -1,0 +1,12 @@
+# Stage 5: FedAvg on Fed-Heart-Disease as separate processes over MQTT (deploy/), settings of
+# configs/heart/stage1/methods-natural.yaml. `federated-audit run` simulates the same config, and
+# `federated-audit deploy-check` compares the two final models.
+name: deploy-heart-fedavg
+dataset: {name: heart}
+model: {name: logistic}
+rounds: 40
+local: {steps: 10, batch_size: 16, optimizer: sgd, lr: 0.01}
+seeds: [0]
+eval_every: 40
+device: cpu
+cpu_threads: 1

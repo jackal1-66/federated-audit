@@ -94,10 +94,22 @@ def prepare(data_dir: Path) -> None:
             urllib.request.urlretrieve(f"{BASE_URL}processed.{name}.data", dest)
 
 
-def load(data_dir: Path, normalisation: Literal["site", "pooled"] = "site") -> FederatedDataset:
-    """Load the four sites from FLamby's raw files ``processed.<site>.data``."""
+def load(
+    data_dir: Path,
+    normalisation: Literal["site", "pooled"] = "site",
+    sites: tuple[str, ...] = SITES,
+) -> FederatedDataset:
+    """Load sites from FLamby's raw files ``processed.<site>.data`` (all four by default).
+
+    With per-site normalisation a site needs only its own file, so a deployed client can
+    load just its own data.
+    """
     raw: dict[str, tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]] = {}
-    for name in SITES:
+    if not set(sites) <= set(SITES):
+        raise ValueError(f"unknown sites {sorted(set(sites) - set(SITES))}")
+    if normalisation == "pooled" and set(sites) != set(SITES):
+        raise ValueError("pooled normalisation needs every site")
+    for name in sites:
         path = data_dir / f"processed.{name}.data"
         if not path.is_file():
             raise FileNotFoundError(f"missing {path}; run `federated-audit prepare heart`")
@@ -106,16 +118,16 @@ def load(data_dir: Path, normalisation: Literal["site", "pooled"] = "site") -> F
         raw[name] = (x[train_idx], y[train_idx], x[test_idx], y[test_idx])
 
     pooled_train = np.concatenate([r[0] for r in raw.values()])
-    sites = []
+    loaded = []
     for name, (x_tr, y_tr, x_te, y_te) in raw.items():
         stats_source = x_tr if normalisation == "site" else pooled_train
         mean = stats_source.mean(axis=0)
         std = stats_source.std(axis=0, ddof=1)
-        sites.append(
+        loaded.append(
             Site(
                 name=name,
                 train=TabularDataset(_standardise(x_tr, mean, std), torch.from_numpy(y_tr)),
                 test=TabularDataset(_standardise(x_te, mean, std), torch.from_numpy(y_te)),
             )
         )
-    return FederatedDataset("heart", tuple(sites), task="binary", num_classes=2)
+    return FederatedDataset("heart", tuple(loaded), task="binary", num_classes=2)
