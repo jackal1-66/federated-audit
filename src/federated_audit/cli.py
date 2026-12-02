@@ -161,8 +161,8 @@ def _report(args: argparse.Namespace) -> int:
     for name, report in spec.REPORTS.items():
         if args.only and name not in args.only:
             continue
-        if isinstance(report.table, tables.OverheadTable):
-            missing = [] if report.table.available() else ["he_bench.json"]
+        if isinstance(report.table, tables.OverheadTable | tables.InversionTable):
+            missing = [] if report.table.available() else ["a benchmark result file"]
         elif isinstance(report.table, tables.MembershipTable):
             missing = sorted(set(report.table.runs()) - set(report.table.available()))
         else:

@@ -249,4 +249,36 @@ def _size(n: int) -> str:
     return f"{n} B"
 
 
-Table = SiteTable | GridTable | EfficiencyTable | MembershipTable | OverheadTable
+@dataclass(frozen=True)
+class InversionTable:
+    """Gradient-inversion quality from ``runs/inversion.json`` (mean and std over trials)."""
+
+    def runs(self) -> list[str]:
+        return []
+
+    def available(self) -> bool:
+        return (paths.runs_dir() / "inversion.json").is_file()
+
+    def render(self, resamples: int) -> str:
+        del resamples
+        data = json.loads((paths.runs_dir() / "inversion.json").read_text())
+        settings = list(dict.fromkeys(r["setting"] for r in data["rows"]))
+        lines = [
+            "| batch size | " + " | ".join(settings) + " |",
+            "|---" * (len(settings) + 1) + "|",
+        ]
+        for b in data["batch_sizes"]:
+            cells = []
+            for s in settings:
+                rows = [r for r in data["rows"] if r["batch"] == b and r["setting"] == s]
+                psnr = [r["psnr"] for r in rows]
+                ssim = [r["ssim"] for r in rows]
+                cells.append(
+                    f"{np.mean(psnr):.1f} ± {np.std(psnr):.1f} dB, "
+                    f"SSIM {np.mean(ssim):.2f} ± {np.std(ssim):.2f}"
+                )
+            lines.append(f"| {b} | " + " | ".join(cells) + " |")
+        return "\n".join(lines) + "\n"
+
+
+Table = SiteTable | GridTable | EfficiencyTable | MembershipTable | OverheadTable | InversionTable

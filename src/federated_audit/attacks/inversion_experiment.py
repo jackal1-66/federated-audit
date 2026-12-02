@@ -165,5 +165,5 @@ def _grid(
     )
     fig.tight_layout()
     out.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out / "inversion_grid.png", dpi=120)
+    fig.savefig(out / "inversion_grid.png", dpi=90)
     plt.close(fig)

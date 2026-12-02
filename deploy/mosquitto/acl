@@ -1,0 +1,8 @@
+# Each client may publish only to its own upload topic and read only its own download topic.
+# The server reads all uploads and writes all downloads.
+pattern write fa/up/%u/#
+pattern read fa/down/%u/#
+
+user server
+topic read fa/up/#
+topic write fa/down/#

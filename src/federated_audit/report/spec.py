@@ -6,6 +6,7 @@ from federated_audit.data import heart
 from federated_audit.report.tables import (
     EfficiencyTable,
     GridTable,
+    InversionTable,
     MembershipTable,
     OverheadTable,
     SiteTable,
@@ -179,5 +180,13 @@ REPORTS: dict[str, Report] = {
                 ("mlp-ckks-sample-eps8", "heart-s3-mia--mlp-ckks-sample-eps8"),
             ]
         ),
+    ),
+    "isic2019_inversion": Report(
+        "Gradient inversion of a single-step client update on Fed-ISIC2019 (64 x 64 crops, "
+        "small CNN at initialisation, labels known, 2,000 Adam iterations). DP settings are one"
+        " DP-SGD step with clip norm 1 and noise multiplier sigma. PSNR (random image: about "
+        "7-8 dB) and SSIM after matching reconstructions to originals; mean and std over 4 "
+        "trials.",
+        InversionTable(),
     ),
 }
