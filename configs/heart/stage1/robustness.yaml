@@ -1,0 +1,27 @@
+# Stage 1: robust aggregation under malicious clients. Fed-Heart-Disease pooled and split
+# into 6 clients (Dirichlet alpha 1.0, fixed partition); 0, 1 or 2 attackers.
+# Krum's guarantee (2f + 2 < n) holds for f = 1 only; with 2 attackers it runs outside it.
+name: heart-s1-robust
+dataset: {name: heart, split: dirichlet, num_clients: 6, alpha: 1.0}
+model: {name: logistic}
+rounds: 40
+local: {steps: 10, batch_size: 16, optimizer: sgd, lr: 0.01}
+eval_every: 40
+device: cpu
+cpu_threads: 1
+grid:
+  variants_attack:
+    - {label: none}
+    - {label: labelflip-1, attack: {kind: label_flip, clients: [client0]}}
+    - {label: labelflip-2, attack: {kind: label_flip, clients: [client0, client1]}}
+    - {label: signflip-1, attack: {kind: sign_flip, scale: 4.0, clients: [client0]}}
+    - {label: signflip-2, attack: {kind: sign_flip, scale: 4.0, clients: [client0, client1]}}
+    - {label: scale-1, attack: {kind: scale, scale: 10.0, clients: [client0]}}
+    - {label: scale-2, attack: {kind: scale, scale: 10.0, clients: [client0, client1]}}
+  variants_agg:
+    - {label: fedavg}
+    - {label: median, aggregator: {name: median}}
+    - {label: trimmed, aggregator: {name: trimmed_mean, params: {beta: 0.34}}}
+    - {label: krum, aggregator: {name: krum, params: {f: 1}}}
+    - {label: multikrum, aggregator: {name: krum, params: {f: 1, m: 3}}}
+    - {label: clip, aggregator: {name: norm_clip, params: {max_norm: 0.1}}}

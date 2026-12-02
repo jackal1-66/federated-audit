@@ -113,12 +113,13 @@ def _slug(value: object) -> str:
 def expand(raw: dict[str, Any]) -> list[ExperimentConfig]:
     """Expand an optional ``grid`` into one validated config per combination.
 
-    Grid keys are dotted paths with lists of values, plus the reserved key ``variants``: a
-    list of overlays, each with a ``label``, deep-merged into the config (for methods that
-    change several settings at once). Variants are named ``<name>--<part>--...`` where a part
-    is ``<key>_<value>`` or a variant's label, so every run record maps back to one
-    combination.
+    Grid keys are dotted paths with lists of values. Keys starting with ``variants`` (e.g.
+    ``variants``, ``variants_attack``) hold lists of overlays, each with a ``label``,
+    deep-merged into the config (for settings that change several keys at once). Variants
+    are named ``<name>--<part>--...`` where a part is ``<key>_<value>`` or an overlay's
+    label, so every run record maps back to one combination.
     """
+
     raw = dict(raw)
     grid = raw.pop("grid", None)
     if grid is None:
@@ -130,7 +131,7 @@ def expand(raw: dict[str, Any]) -> list[ExperimentConfig]:
         variant = yaml.safe_load(yaml.safe_dump(raw))  # deep copy of plain data
         parts = []
         for key, value in zip(grid, values, strict=True):
-            if key == "variants":
+            if key.startswith("variants"):
                 overlay = dict(value)
                 parts.append(_slug(overlay.pop("label")))
                 _merge(variant, overlay)
