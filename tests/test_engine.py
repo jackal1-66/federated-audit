@@ -68,7 +68,8 @@ def _centralised(sites: list[Site], start: dict[str, torch.Tensor]) -> dict[str,
 
 
 def test_identical_clients_equal_centralised_full_batch_sgd() -> None:
-    sites = [Site(name, s.train, s.test) for name, s in zip("abc", [_site("x", 40, 3)] * 3)]
+    shared = _site("x", 40, 3)
+    sites = [Site(name, shared.train, shared.test) for name in "abc"]
     start, server = _one_step_round(sites, seed=11)
     _assert_close(server.state, _centralised(sites, start), atol=1e-6)
 

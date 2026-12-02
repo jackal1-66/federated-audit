@@ -9,6 +9,7 @@ from sklearn.model_selection import train_test_split
 from torch.utils.data import Dataset, Subset
 
 Task = Literal["binary", "multiclass"]
+Sample = tuple[torch.Tensor, torch.Tensor]
 
 
 @dataclass(frozen=True)
