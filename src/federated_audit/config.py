@@ -63,7 +63,9 @@ class AttackConfig(_Strict):
     clients: list[str] = Field(min_length=1)
     scale: float = Field(default=1.0, gt=0)
     target: int = Field(default=0, ge=0)  # backdoor target class
-    fraction: float = Field(default=0.5, gt=0, le=1)  # share of a backdoor client's data poisoned
+    # share of a backdoor client's data poisoned; 0 poisons nothing (a control that still
+    # measures how often the trigger alone yields the target class)
+    fraction: float = Field(default=0.5, ge=0, le=1)
 
 
 class EncryptionConfig(_Strict):

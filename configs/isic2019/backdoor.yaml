@@ -13,6 +13,8 @@ device: cuda
 data_workers: 12
 grid:
   variants_attack:
+    # control: nothing poisoned; measures how often the trigger alone yields NV
+    - {label: control, attack: {kind: backdoor, clients: [vidir_modern], target: 1, fraction: 0.0}}
     - {label: poison, attack: {kind: backdoor, clients: [vidir_modern], target: 1, fraction: 0.5}}
     - {label: replace5, attack: {kind: backdoor, clients: [vidir_modern], target: 1, fraction: 0.5, scale: 5.0}}
   variants:

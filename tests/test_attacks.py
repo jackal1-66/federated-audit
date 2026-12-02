@@ -90,3 +90,8 @@ def test_sign_flip_breaks_fedavg_but_not_median() -> None:
 def test_attack_on_unknown_client_is_rejected() -> None:
     with pytest.raises(ValueError, match="not training"):
         run(_config("fedavg", {"kind": "scale", "clients": ["nobody"]}), 0)
+
+
+def test_zero_fraction_poisons_nothing() -> None:
+    base = TabularDataset(torch.rand(10, 3, 32, 32), torch.zeros(10, dtype=torch.long))
+    assert Poisoned(base, target=3, fraction=0.0, seed=0).poisoned == set()

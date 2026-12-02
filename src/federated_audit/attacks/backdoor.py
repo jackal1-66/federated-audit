@@ -30,11 +30,11 @@ class Poisoned(Dataset[Sample]):
     """Training set with a fixed subset of samples triggered and relabelled."""
 
     def __init__(self, base: Dataset[Sample], target: int, fraction: float, seed: int) -> None:
-        if not 0 < fraction <= 1:
-            raise ValueError("poison fraction must be in (0, 1]")
+        if not 0 <= fraction <= 1:
+            raise ValueError("poison fraction must be in [0, 1]")
         n = len(base)  # type: ignore[arg-type]
         g = torch.Generator().manual_seed(seed)
-        chosen = torch.randperm(n, generator=g)[: max(1, int(fraction * n))]
+        chosen = torch.randperm(n, generator=g)[: int(fraction * n)]
         self.base = base
         self.target = target
         self.poisoned = set(chosen.tolist())
