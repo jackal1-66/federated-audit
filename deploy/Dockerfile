@@ -14,5 +14,7 @@ RUN uv sync --locked --no-dev --extra cpu --extra deploy \
  && rm -rf /root/.cache
 
 ENV PATH="/app/.venv/bin:$PATH" FEDERATED_AUDIT_HOME=/fa
+# Processes run as the host user that owns the mounted keys and data, not root.
+RUN mkdir -p /fa && chmod 1777 /fa
 COPY deploy/entrypoint.sh /entrypoint.sh
 ENTRYPOINT ["/entrypoint.sh"]

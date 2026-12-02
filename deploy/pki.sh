@@ -6,10 +6,15 @@
 #   deploy/pki.sh revoke <name>      revoke <name>'s current certificate and refresh the CRL
 #   deploy/pki.sh rotate <name>      issue a new certificate for <name>, then revoke the old one
 #
+# Each node gets a bundle directory, $FEDERATED_AUDIT_HOME/deploy/nodes/<name>, holding only the
+# CA certificate, the current CRL and its own certificate and key; containers mount that
+# directory. Bundles are refreshed whenever a certificate or the CRL changes.
+#
 # Keys and certificates live in $FEDERATED_AUDIT_HOME/deploy/pki, never in the repository.
 set -euo pipefail
 
 PKI="${FEDERATED_AUDIT_HOME:?set FEDERATED_AUDIT_HOME}/deploy/pki"
+NODES="$FEDERATED_AUDIT_HOME/deploy/nodes"
 DAYS=30
 
 conf() {
@@ -62,6 +67,7 @@ issue() {
   openssl req -new -key "$PKI/$name.key" -subj "/CN=$name" -out "$PKI/$name.csr"
   openssl ca -batch -config <(conf) -extensions "$ext" -in "$PKI/$name.csr" -out "$PKI/$name.crt" 2>/dev/null
   rm "$PKI/$name.csr"
+  bundle "$name"
   echo "issued $name: serial $(openssl x509 -in "$PKI/$name.crt" -noout -serial | cut -d= -f2)"
 }
 
@@ -86,6 +92,16 @@ rotate() {
 
 crl() {
   openssl ca -config <(conf) -gencrl -out "$PKI/crl.pem" 2>/dev/null
+  if [[ -d $NODES ]]; then
+    for dir in "$NODES"/*/; do cp "$PKI/crl.pem" "$dir"; done
+  fi
+}
+
+bundle() {
+  local name=$1 dir="$NODES/$1"
+  mkdir -p "$dir" && chmod 700 "$dir"
+  cp "$PKI/ca.crt" "$PKI/crl.pem" "$PKI/$name.crt" "$PKI/$name.key" "$dir/"
+  chmod 600 "$dir/$name.key"
 }
 
 case "${1:-}" in

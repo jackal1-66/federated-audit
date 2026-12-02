@@ -211,6 +211,17 @@ def _join(args: argparse.Namespace) -> int:
     return 0
 
 
+def _flower(args: argparse.Namespace) -> int:
+    from federated_audit.deploy import flower
+
+    cfg = _single(args.config)
+    out = paths.runs_dir() / f"{cfg.name}--flower-{args.strategy}" / f"seed{cfg.seeds[0]}"
+    out.mkdir(parents=True, exist_ok=True)
+    flower.run(cfg, args.strategy, out / "final_model.bin")
+    print(f"{cfg.name}: Flower run ({args.strategy} aggregation) saved in {out}")
+    return 0
+
+
 def _deploy_check(args: argparse.Namespace) -> int:
     import numpy as np
 
@@ -221,14 +232,8 @@ def _deploy_check(args: argparse.Namespace) -> int:
 
     cfg = _single(args.config)
     seed = cfg.seeds[0]
-    state = unpack(
-        decode(
-            (
-                paths.runs_dir() / f"{cfg.name}--deployed" / f"seed{seed}" / "final_model.bin"
-            ).read_bytes()
-        ).tensors,
-        "model/",
-    )
+    source = paths.runs_dir() / f"{cfg.name}--{args.source}" / f"seed{seed}" / "final_model.bin"
+    state = unpack(decode(source.read_bytes()).tensors, "model/")
     data = registry.dataset(cfg.dataset, "site")
     model = registry.model_fn(cfg.model, data)()
     model.load_state_dict(state)
@@ -338,6 +343,13 @@ def main(argv: list[str] | None = None) -> int:
     check = sub.add_parser("deploy-check", help="compare a deployed run with its simulation")
     check.add_argument("config", type=Path)
     check.add_argument("--tolerance", type=float, default=0.0)
+    check.add_argument(
+        "--source", default="deployed", choices=["deployed", "flower-audit", "flower-flower"]
+    )
+    fl = sub.add_parser("flower", help="train a config inside Flower's simulation engine")
+    fl.add_argument("config", type=Path)
+    fl.add_argument("--strategy", choices=["audit", "flower"], default="audit")
+    fl.set_defaults(func=_flower)
     check.set_defaults(func=_deploy_check)
 
     prep = sub.add_parser("prepare", help="download and preprocess a dataset")

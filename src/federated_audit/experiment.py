@@ -32,7 +32,7 @@ def device_for(cfg: ExperimentConfig) -> torch.device:
     return torch.device(cfg.device)
 
 
-def _local_config(cfg: ExperimentConfig, rounds: int = 1) -> LocalConfig:
+def local_config(cfg: ExperimentConfig, rounds: int = 1) -> LocalConfig:
     """Local training settings; ``rounds`` > 1 gives the whole budget in one call."""
     lc = cfg.local
     return LocalConfig(
@@ -84,7 +84,7 @@ def run(cfg: ExperimentConfig, seed: int) -> tuple[dict[str, Any], Predictions]:
         train(
             model,
             pooled_train,
-            _local_config(cfg, cfg.rounds),
+            local_config(cfg, cfg.rounds),
             data.task,
             generator(seed, "centralised"),
             device,
@@ -153,7 +153,7 @@ def build_clients(
     device: torch.device,
 ) -> tuple[list[Client], dict[str, Any]]:
     """Honest, malicious and DP clients for ``sites``, plus the resolved DP parameters."""
-    local = _local_config(cfg)
+    local = local_config(cfg)
     local_keys = batchnorm_keys(model_fn()) if cfg.personalisation == "batchnorm" else frozenset()
     attack = cfg.attack
     if attack is not None:
@@ -381,7 +381,7 @@ def _local_only(
         train(
             model,
             site.train,
-            _local_config(cfg, cfg.rounds),
+            local_config(cfg, cfg.rounds),
             data.task,
             generator(seed, "client", site.name),
             device,
