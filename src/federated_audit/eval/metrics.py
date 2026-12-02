@@ -1,0 +1,44 @@
+"""Prediction and metrics.
+
+Binary tasks: accuracy at threshold 0.5 and ROC AUC. Multi-class tasks: accuracy and
+balanced accuracy (mean per-class recall), the metric FLamby uses for Fed-ISIC2019.
+"""
+
+import numpy as np
+import torch
+from sklearn.metrics import balanced_accuracy_score, roc_auc_score
+from torch import nn
+from torch.utils.data import DataLoader, Dataset
+
+from federated_audit.data.base import Task
+
+
+@torch.no_grad()
+def predict(
+    model: nn.Module,
+    dataset: Dataset[tuple[torch.Tensor, torch.Tensor]],
+    task: Task,
+    device: torch.device,
+    batch_size: int = 512,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Return (scores, labels). Scores are P(y=1) for binary, class probabilities otherwise."""
+    model.eval()
+    scores, labels = [], []
+    for x, y in DataLoader(dataset, batch_size=batch_size, shuffle=False):
+        logits = model(x.to(device))
+        prob = torch.sigmoid(logits.squeeze(-1)) if task == "binary" else logits.softmax(-1)
+        scores.append(prob.float().cpu().numpy())
+        labels.append(y.long().cpu().numpy())
+    return np.concatenate(scores), np.concatenate(labels)
+
+
+def compute(task: Task, scores: np.ndarray, labels: np.ndarray) -> dict[str, float]:
+    if task == "binary":
+        acc = float(((scores > 0.5).astype(np.int64) == labels).mean())
+        auc = float(roc_auc_score(labels, scores)) if len(np.unique(labels)) > 1 else np.nan
+        return {"accuracy": acc, "auc": auc}
+    pred = scores.argmax(axis=1)
+    return {
+        "accuracy": float((pred == labels).mean()),
+        "balanced_accuracy": float(balanced_accuracy_score(labels, pred)),
+    }
