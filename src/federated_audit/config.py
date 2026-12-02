@@ -66,6 +66,17 @@ class AttackConfig(_Strict):
     fraction: float = Field(default=0.5, gt=0, le=1)  # share of a backdoor client's data poisoned
 
 
+class EncryptionConfig(_Strict):
+    """Secure aggregation of client updates: CKKS (server adds ciphertexts, clients decrypt)
+    or pairwise masking (server learns only the sum)."""
+
+    scheme: Literal["ckks", "secagg"]
+    poly_modulus_degree: int = 8192
+    coeff_mod_bit_sizes: list[int] = Field(default_factory=lambda: [60, 40, 60])
+    scale_bits: int = Field(default=40, ge=20)
+    client_clip: float | None = Field(default=None, gt=0)  # applied by honest clients only
+
+
 class ExperimentConfig(_Strict):
     name: str = Field(pattern=r"^[a-z0-9][a-z0-9_.-]*$")
     dataset: DatasetConfig
@@ -79,6 +90,7 @@ class ExperimentConfig(_Strict):
     eval_every: int = Field(default=1, ge=1)
     personalisation: Literal["none", "batchnorm"] = "none"
     attack: AttackConfig | None = None
+    encryption: EncryptionConfig | None = None
     holdout_site: str | None = None
     validation_fraction: float | None = Field(default=None, gt=0, lt=1)
     device: Literal["auto", "cpu", "cuda"] = "auto"
@@ -91,6 +103,15 @@ class ExperimentConfig(_Strict):
             raise ValueError("holdout_site is only meaningful in federated mode")
         if self.attack is not None and self.mode != "federated":
             raise ValueError("attacks are only meaningful in federated mode")
+        if self.encryption is not None:
+            if self.mode != "federated" or self.personalisation != "none":
+                raise ValueError("encryption applies to federated training without personalisation")
+            if self.aggregator.name != "fedavg":
+                raise ValueError(
+                    f"aggregator {self.aggregator.name!r} needs individual updates or the "
+                    "plaintext aggregate on the server and is not available with encryption; "
+                    "use fedavg, optionally with encryption.client_clip"
+                )
         if self.local.dp is not None and (
             self.local.steps is None or self.local.optimizer != "sgd" or self.local.momentum != 0
         ):

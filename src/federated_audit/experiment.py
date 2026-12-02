@@ -12,7 +12,8 @@ from federated_audit import registry
 from federated_audit.aggregators.base import Aggregator
 from federated_audit.attacks.backdoor import Triggered
 from federated_audit.attacks.malicious import MaliciousClient, poisoned_site
-from federated_audit.config import AttackConfig, ExperimentConfig
+from federated_audit.config import AttackConfig, EncryptionConfig, ExperimentConfig
+from federated_audit.crypto import secure
 from federated_audit.data.base import FederatedDataset, Sample, Site, labels_of, split_validation
 from federated_audit.eval import metrics
 from federated_audit.eval.evaluate import Predictions, evaluate, pooled, site_macro
@@ -206,12 +207,49 @@ def _federated(
     criterion: nn.Module,
     device: torch.device,
 ) -> tuple[dict[str, dict[str, float]], Predictions, list[dict[str, Any]]]:
+    if cfg.encryption is not None:
+        return _federated_secure(cfg, cfg.encryption, seed, data, model_fn, criterion, device)
     server, clients, log, privacy = train_federated(cfg, seed, data, model_fn, criterion, device)
     model = model_fn().to(device)
     final, preds = _evaluate_federated(model, data, clients, server, cfg, device)
     if cfg.attack is not None and cfg.attack.kind == "backdoor":
         asr = _attack_success_rate(model, data, clients, server, cfg.attack, cfg, device)
         final["attack"] = {"asr": asr}
+    if privacy:
+        final["privacy"] = privacy
+    return final, preds, log
+
+
+def _federated_secure(
+    cfg: ExperimentConfig,
+    enc: EncryptionConfig,
+    seed: int,
+    data: FederatedDataset,
+    model_fn: Callable[[], nn.Module],
+    criterion: nn.Module,
+    device: torch.device,
+) -> tuple[dict[str, Any], Predictions, list[dict[str, Any]]]:
+    """FedAvg with CKKS-encrypted or SecAgg-masked updates (see ``crypto.secure``)."""
+    sites = [s for s in data.sites if s.name != cfg.holdout_site]
+    clients, privacy = build_clients(cfg, seed, sites, data, model_fn, criterion, device)
+    model = model_fn().to(device)
+
+    def on_round(r: int, state: dict[str, torch.Tensor]) -> dict[str, Any]:
+        if (r + 1) % cfg.eval_every and r != cfg.rounds - 1:
+            return {}
+        model.load_state_dict({k: v.to(device) for k, v in state.items()})
+        return {"metrics": evaluate(model, data.sites, data.task, device, cfg.data_workers)[0]}
+
+    state, log, _ = secure.run(
+        enc, clients, initial_state(model_fn, seed), cfg.rounds, seed, on_round
+    )
+    model.load_state_dict({k: v.to(device) for k, v in state.items()})
+    scores, preds = evaluate(model, data.sites, data.task, device, cfg.data_workers)
+    final: dict[str, Any] = dict(scores)
+    final["encryption"] = {
+        "scheme": enc.scheme,
+        "max_abs_error": max(e["max_abs_error"] for e in log),
+    }
     if privacy:
         final["privacy"] = privacy
     return final, preds, log
