@@ -1,0 +1,17 @@
+# Stage 2: each hospital trains alone with sample-level DP-SGD (same budget and settings as
+# dp-sample.yaml): the cost of DP when a site cannot borrow statistical strength from others.
+name: heart-s2-local
+dataset: {name: heart}
+model: {name: logistic}
+mode: local
+rounds: 40
+local: {steps: 10, batch_size: 16, optimizer: sgd, lr: 0.01}
+device: cpu
+cpu_threads: 1
+grid:
+  variants:
+    - {label: eps-inf}
+    - {label: eps-8, local: {dp: {epsilon: 8.0, max_grad_norm: 2.0, batch_size: 16}}}
+    - {label: eps-4, local: {dp: {epsilon: 4.0, max_grad_norm: 2.0, batch_size: 16}}}
+    - {label: eps-2, local: {dp: {epsilon: 2.0, max_grad_norm: 2.0, batch_size: 16}}}
+    - {label: eps-1, local: {dp: {epsilon: 1.0, max_grad_norm: 2.0, batch_size: 16}}}

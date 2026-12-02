@@ -303,6 +303,7 @@ def _local_only(
     final: dict[str, Any] = {}
     own: Predictions = {}
     cross: dict[str, dict[str, dict[str, float]]] = {}
+    dp_per_site, privacy = _sample_dp(cfg, list(data.sites))
     for site in data.sites:
         model = _fresh_model(model_fn, seed, device)
         train(
@@ -313,6 +314,7 @@ def _local_only(
             generator(seed, "client", site.name),
             device,
             criterion,
+            dp=dp_per_site.get(site.name),
         )
         scores, preds = evaluate(model, data.sites, data.task, device, cfg.data_workers)
         cross[site.name] = scores
@@ -321,4 +323,6 @@ def _local_only(
     final["pooled"] = pooled(data.task, own)
     final["site_macro"] = site_macro([final[s.name] for s in data.sites])
     final["cross"] = cross
+    if privacy:
+        final["privacy"] = privacy
     return final, own
