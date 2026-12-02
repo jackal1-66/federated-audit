@@ -281,4 +281,35 @@ class InversionTable:
         return "\n".join(lines) + "\n"
 
 
-Table = SiteTable | GridTable | EfficiencyTable | MembershipTable | OverheadTable | InversionTable
+@dataclass(frozen=True)
+class BackdoorTable:
+    """Attack success rate and clean utility per (attack, aggregator) run."""
+
+    rows: Sequence[tuple[str, str, str]]  # (attack label, aggregator label, run name)
+
+    def runs(self) -> list[str]:
+        return [name for _, _, name in self.rows]
+
+    def render(self, resamples: int) -> str:
+        del resamples
+        lines = [
+            "| attack | aggregator | attack success rate | site-macro balanced accuracy | seeds |",
+            "|---|---|---|---|---|",
+        ]
+        for attack, aggregator, name in self.rows:
+            finals = [records.load(name, s)[0]["final"] for s in _require(name)]
+            asr = np.mean([f["attack"]["asr"] for f in finals])
+            acc = np.mean([f["site_macro"]["balanced_accuracy"] for f in finals])
+            lines.append(f"| {attack} | {aggregator} | {asr:.3f} | {acc:.3f} | {len(finals)} |")
+        return "\n".join(lines) + "\n"
+
+
+Table = (
+    SiteTable
+    | GridTable
+    | EfficiencyTable
+    | MembershipTable
+    | OverheadTable
+    | InversionTable
+    | BackdoorTable
+)
