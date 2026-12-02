@@ -7,6 +7,7 @@ from federated_audit.report.tables import (
     EfficiencyTable,
     GridTable,
     MembershipTable,
+    OverheadTable,
     SiteTable,
     Table,
 )
@@ -158,5 +159,25 @@ REPORTS: dict[str, Report] = {
         "Utility of the overfitting MLP used as the membership positive control, without DP and "
         f"with sample-level DP-SGD, natural split, test AUC per site. {_BOOT}",
         SiteTable("auc", [(f"epsilon {e}", f"heart-s2-mlp--eps-{e}") for e in ("inf", "8", "1")]),
+    ),
+    "secure_overhead": Report(
+        "Secure-aggregation overhead per client and round with 6 clients: serialised message "
+        "size and wall-clock times on one shared CPU node (times are indicative; sizes are "
+        "exact). CKKS: scale 2^40, coefficient modulus 60+40+60 bits, 128-bit security. "
+        "Paillier: 2048-bit key, one value per ciphertext, encryption spread over 16 processes. "
+        "SecAgg excludes the pairwise key agreement.",
+        OverheadTable(),
+    ),
+    "heart_membership_encrypted": Report(
+        "Membership inference (as above) against the overfitting MLP trained with CKKS-encrypted "
+        "aggregation: encryption hides individual updates from the server, not what the final "
+        "model reveals.",
+        MembershipTable(
+            [
+                ("mlp-nodp (plaintext)", "heart-s2-mia--mlp-nodp"),
+                ("mlp-ckks", "heart-s3-mia--mlp-ckks"),
+                ("mlp-ckks-sample-eps8", "heart-s3-mia--mlp-ckks-sample-eps8"),
+            ]
+        ),
     ),
 }

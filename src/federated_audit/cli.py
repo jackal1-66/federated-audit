@@ -104,6 +104,26 @@ def _membership(args: argparse.Namespace) -> int:
     return 0
 
 
+def _he_bench(args: argparse.Namespace) -> int:
+    import json
+
+    from federated_audit import records
+    from federated_audit.crypto import benchmark
+
+    rows = benchmark.run(clients=args.clients, paillier_workers=args.workers)
+    out = paths.runs_dir() / "he_bench.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(
+        json.dumps(
+            {"clients": args.clients, "rows": rows, "provenance": records.provenance()}, indent=1
+        )
+    )
+    for r in rows:
+        print(f"{r['model']:28s} {r['scheme']:14s} {r['bytes'] / 1e6:10.3f} MB")
+    print(f"written to {out}")
+    return 0
+
+
 def _prepare(args: argparse.Namespace) -> int:
     from federated_audit.data import heart, isic
 
@@ -123,7 +143,9 @@ def _report(args: argparse.Namespace) -> int:
     for name, report in spec.REPORTS.items():
         if args.only and name not in args.only:
             continue
-        if isinstance(report.table, tables.MembershipTable):
+        if isinstance(report.table, tables.OverheadTable):
+            missing = [] if report.table.available() else ["he_bench.json"]
+        elif isinstance(report.table, tables.MembershipTable):
             missing = sorted(set(report.table.runs()) - set(report.table.available()))
         else:
             missing = [run for run in report.table.runs() if not tables.seeds_of(run)]
@@ -162,6 +184,11 @@ def main(argv: list[str] | None = None) -> int:
     mia.add_argument("--jobs", type=int, default=8)
     mia.add_argument("--force", action="store_true")
     mia.set_defaults(func=_membership)
+
+    bench = sub.add_parser("he-bench", help="measure secure-aggregation overhead per model")
+    bench.add_argument("--clients", type=int, default=6)
+    bench.add_argument("--workers", type=int, default=16, help="processes for Paillier encryption")
+    bench.set_defaults(func=_he_bench)
 
     prep = sub.add_parser("prepare", help="download and preprocess a dataset")
     prep.add_argument("dataset", choices=["heart", "isic2019"])

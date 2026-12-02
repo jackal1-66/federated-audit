@@ -11,6 +11,7 @@ Three kinds of table:
 import json
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 from scipy.stats import rankdata
@@ -208,4 +209,44 @@ class MembershipTable:
         return "\n".join(lines) + "\n"
 
 
-Table = SiteTable | GridTable | EfficiencyTable | MembershipTable
+@dataclass(frozen=True)
+class OverheadTable:
+    """Secure-aggregation overhead from ``runs/he_bench.json``."""
+
+    def runs(self) -> list[str]:
+        return []
+
+    def available(self) -> bool:
+        return (paths.runs_dir() / "he_bench.json").is_file()
+
+    def render(self, resamples: int) -> str:
+        del resamples
+        data = json.loads((paths.runs_dir() / "he_bench.json").read_text())
+        plain = {r["model"]: r["bytes"] for r in data["rows"] if r["scheme"] == "plaintext"}
+        lines = [
+            "| model | values | scheme | ciphertexts | bytes per client per round | x plaintext "
+            "| encrypt (1 client) | aggregate (all clients) | decrypt |",
+            "|---" * 9 + "|",
+        ]
+        for r in data["rows"]:
+            lines.append(
+                f"| {r['model']} | {r['values']:,} | {r['scheme']} | {r.get('ciphertexts', '-')} | "
+                f"{_size(r['bytes'])} | {r['bytes'] / plain[r['model']]:.1f} | "
+                + " | ".join(_seconds(r, k) for k in ("encrypt_s", "aggregate_s", "decrypt_s"))
+                + " |"
+            )
+        return "\n".join(lines) + "\n"
+
+
+def _seconds(row: dict[str, Any], key: str) -> str:
+    return f"{row[key]:.3f} s" if key in row else "-"
+
+
+def _size(n: int) -> str:
+    for unit, scale in (("GB", 1e9), ("MB", 1e6), ("kB", 1e3)):
+        if n >= scale:
+            return f"{n / scale:.1f} {unit}"
+    return f"{n} B"
+
+
+Table = SiteTable | GridTable | EfficiencyTable | MembershipTable | OverheadTable
