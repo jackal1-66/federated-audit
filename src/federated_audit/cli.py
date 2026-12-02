@@ -33,10 +33,12 @@ def _run_one(raw: dict[str, Any], seed: int) -> str:
     return f"{cfg.name} seed={seed}: site-macro {summary} ({record['wall_seconds']:.1f}s)"
 
 
-def _run_configs(path: Path, seeds: list[int] | None, force: bool, jobs: int) -> list[Any]:
+def _run_configs(
+    path: Path, seeds: list[int] | None, force: bool, jobs: int, only: list[str] | None = None
+) -> list[Any]:
     from federated_audit import config, records
 
-    configs = config.load(path)
+    configs = [c for c in config.load(path) if not only or any(o in c.name for o in only)]
     tasks = []
     for cfg in configs:
         for seed in seeds or cfg.seeds:
@@ -55,7 +57,7 @@ def _run_configs(path: Path, seeds: list[int] | None, force: bool, jobs: int) ->
 
 
 def _run(args: argparse.Namespace) -> int:
-    _run_configs(args.config, args.seed, args.force, args.jobs)
+    _run_configs(args.config, args.seed, args.force, args.jobs, args.only)
     return 0
 
 
@@ -296,6 +298,7 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--seed", type=int, action="append", help="override the config's seeds")
     run.add_argument("--force", action="store_true", help="overwrite existing records")
     run.add_argument("--jobs", type=int, default=1, help="runs executed in parallel")
+    run.add_argument("--only", action="append", help="run only variants whose name contains this")
     run.set_defaults(func=_run)
 
     tune = sub.add_parser("tune", help="run a validation-only grid and rank its variants")
