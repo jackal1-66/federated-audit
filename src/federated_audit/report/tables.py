@@ -5,8 +5,10 @@ Three kinds of table:
 - ``SiteTable``: one row per run; per-site, site-macro and pooled metric with intervals.
 - ``GridTable``: rows x columns of runs, one metric per cell (e.g. methods x alpha).
 - ``EfficiencyTable``: rounds and bytes until a run's site-macro metric reaches a target.
+- ``MembershipTable``: membership-inference results next to the bound implied by epsilon.
 """
 
+import json
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -177,4 +179,33 @@ class EfficiencyTable:
         return "\n".join(lines) + "\n"
 
 
-Table = SiteTable | GridTable | EfficiencyTable
+@dataclass(frozen=True)
+class MembershipTable:
+    rows: Sequence[tuple[str, str]]  # (label, run name with membership.json)
+
+    def runs(self) -> list[str]:
+        return [name for _, name in self.rows]
+
+    def available(self) -> list[str]:
+        return [n for n in self.runs() if (paths.runs_dir() / n / "membership.json").is_file()]
+
+    def render(self, resamples: int) -> str:
+        del resamples
+        lines = [
+            "| | epsilon | loss AUC | LiRA AUC | LiRA TPR @ 1% FPR | LiRA TPR @ 5% FPR "
+            "| bound AUC | bound TPR @ 1% | bound TPR @ 5% |",
+            "|---" * 9 + "|",
+        ]
+        for label, name in self.rows:
+            r = json.loads((paths.runs_dir() / name / "membership.json").read_text())
+            lira, loss, bound = r["attacks"]["lira"], r["attacks"]["loss"], r["bound"]
+            eps = "inf" if r["epsilon"] == float("inf") else f"{r['epsilon']:.2f}"
+            lines.append(
+                f"| {label} | {eps} | {loss['auc']:.3f} | {lira['auc']:.3f} | "
+                f"{lira['tpr_at_1pct']:.3f} | {lira['tpr_at_5pct']:.3f} | {bound['auc']:.3f} | "
+                f"{bound['tpr_at_1pct']:.3f} | {bound['tpr_at_5pct']:.3f} |"
+            )
+        return "\n".join(lines) + "\n"
+
+
+Table = SiteTable | GridTable | EfficiencyTable | MembershipTable

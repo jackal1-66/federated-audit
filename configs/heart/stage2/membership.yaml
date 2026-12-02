@@ -1,0 +1,26 @@
+# Stage 2: membership inference against the final global model. Each of 32 models trains on a
+# random half of every site; 4 targets are attacked with the other 31 as shadows. Settings as
+# in dp-sample.yaml / dp-client.yaml. The overfitting MLP is a positive control: it shows the
+# attack finds membership when the model leaks it.
+name: heart-s2-mia
+dataset: {name: heart}
+model: {name: logistic}
+rounds: 40
+local: {steps: 10, batch_size: 16, optimizer: sgd, lr: 0.01}
+seeds: [0]
+device: cpu
+cpu_threads: 1
+grid:
+  variants:
+    - {label: logistic-nodp}
+    - {label: logistic-sample-eps8, local: {dp: {epsilon: 8.0, max_grad_norm: 2.0, batch_size: 16}}}
+    - {label: logistic-sample-eps4, local: {dp: {epsilon: 4.0, max_grad_norm: 2.0, batch_size: 16}}}
+    - {label: logistic-sample-eps2, local: {dp: {epsilon: 2.0, max_grad_norm: 2.0, batch_size: 16}}}
+    - {label: logistic-sample-eps1, local: {dp: {epsilon: 1.0, max_grad_norm: 2.0, batch_size: 16}}}
+    - {label: logistic-client-eps8, aggregator: {name: dp_fedavg, params: {epsilon: 8.0, max_norm: 0.03}}}
+    - {label: logistic-client-eps4, aggregator: {name: dp_fedavg, params: {epsilon: 4.0, max_norm: 0.03}}}
+    - {label: logistic-client-eps2, aggregator: {name: dp_fedavg, params: {epsilon: 2.0, max_norm: 0.03}}}
+    - {label: logistic-client-eps1, aggregator: {name: dp_fedavg, params: {epsilon: 1.0, max_norm: 0.03}}}
+    - {label: mlp-nodp, model: {name: mlp, hidden: 256}, local: {steps: 50, lr: 0.1}}
+    - {label: mlp-sample-eps8, model: {name: mlp, hidden: 256}, local: {steps: 50, lr: 0.1, dp: {epsilon: 8.0, max_grad_norm: 2.0, batch_size: 16}}}
+    - {label: mlp-sample-eps1, model: {name: mlp, hidden: 256}, local: {steps: 50, lr: 0.1, dp: {epsilon: 1.0, max_grad_norm: 2.0, batch_size: 16}}}

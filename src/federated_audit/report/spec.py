@@ -3,7 +3,13 @@
 from dataclasses import dataclass
 
 from federated_audit.data import heart
-from federated_audit.report.tables import EfficiencyTable, GridTable, SiteTable, Table
+from federated_audit.report.tables import (
+    EfficiencyTable,
+    GridTable,
+    MembershipTable,
+    SiteTable,
+    Table,
+)
 
 _BOOT = "Mean over seeds, 95% bootstrap interval (resampling test samples within each site)."
 METHODS = [
@@ -20,6 +26,15 @@ METHODS = [
 ]
 ALPHAS = ["0.1", "0.3", "1.0", "10.0", "100.0"]
 STEPS = ["1", "10", "50", "200"]
+EPSILONS = ["inf", "8", "4", "2", "1"]
+MIA_VARIANTS = [
+    "logistic-nodp",
+    *[f"logistic-sample-eps{e}" for e in (8, 4, 2, 1)],
+    *[f"logistic-client-eps{e}" for e in (8, 4, 2, 1)],
+    "mlp-nodp",
+    "mlp-sample-eps8",
+    "mlp-sample-eps1",
+]
 
 
 @dataclass(frozen=True)
@@ -116,5 +131,27 @@ REPORTS: dict[str, Report] = {
             ["fedavg", "median", "trimmed-k1", "trimmed", "krum", "multikrum", "clip"],
             "heart-s1-robust--{row}--{column}",
         ),
+    ),
+    "heart_dp_sample": Report(
+        "Fed-Heart-Disease, sample-level DP-SGD on every client (delta = 1/n per site, 400 local "
+        f"steps), test AUC per site. The server need not be trusted. {_BOOT}",
+        SiteTable("auc", [(f"epsilon {e}", f"heart-s2-sample--eps-{e}") for e in EPSILONS]),
+    ),
+    "heart_dp_local": Report(
+        "Fed-Heart-Disease, each hospital training alone with sample-level DP-SGD (same settings), "
+        f"own-site test AUC. {_BOOT}",
+        SiteTable("auc", [(f"epsilon {e}", f"heart-s2-local--eps-{e}") for e in EPSILONS]),
+    ),
+    "heart_dp_client": Report(
+        "Fed-Heart-Disease, client-level DP-FedAvg (delta = 1e-5, all 4 clients every round, so "
+        f"no amplification by sampling), test AUC per site. The server must be trusted. {_BOOT}",
+        SiteTable("auc", [(f"epsilon {e}", f"heart-s2-client--eps-{e}") for e in EPSILONS]),
+    ),
+    "heart_membership": Report(
+        "Membership inference against the final global model (32 models on random halves of "
+        "every site, 4 attacked with 31 shadows each; 2,960 attacked samples). Bound: the "
+        "largest value any attack can reach against (epsilon, delta)-DP training, using the "
+        "loosest epsilon and delta over sites. The overfitting MLP is a positive control.",
+        MembershipTable([(label, f"heart-s2-mia--{label}") for label in MIA_VARIANTS]),
     ),
 }

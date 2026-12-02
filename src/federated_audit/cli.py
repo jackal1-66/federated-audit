@@ -123,7 +123,10 @@ def _report(args: argparse.Namespace) -> int:
     for name, report in spec.REPORTS.items():
         if args.only and name not in args.only:
             continue
-        missing = [run for run in report.table.runs() if not tables.seeds_of(run)]
+        if isinstance(report.table, tables.MembershipTable):
+            missing = sorted(set(report.table.runs()) - set(report.table.available()))
+        else:
+            missing = [run for run in report.table.runs() if not tables.seeds_of(run)]
         if missing:
             print(f"{name}: skipped, no records for {len(missing)} run(s), e.g. {missing[0]}")
             continue
