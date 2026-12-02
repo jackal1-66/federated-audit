@@ -155,6 +155,14 @@ def _report(args: argparse.Namespace) -> int:
         body = report.table.render(args.resamples)
         (args.out / f"{name}.md").write_text(report.caption + "\n\n" + body)
         print(f"{name}: written to {args.out / (name + '.md')}")
+    from federated_audit.report import figures
+
+    (args.out / "figures").mkdir(exist_ok=True)
+    for name, draw in figures.FIGURES.items():
+        try:
+            print(f"figure {name}: written to {draw(args.out / 'figures')}")
+        except FileNotFoundError as exc:
+            print(f"figure {name}: skipped, missing records ({exc.filename})")
     return 0
 
 
