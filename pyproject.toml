@@ -16,6 +16,7 @@ dependencies = [
     "numpy>=2.0",
     "pandas>=2.2",
     "scikit-learn>=1.5",
+    "scipy>=1.13",
     "pydantic>=2.8",
     "pyyaml>=6.0",
     "matplotlib>=3.9",
@@ -42,6 +43,7 @@ dev = [
     "pre-commit>=4.0",
     "pandas-stubs>=2.2",
     "types-pyyaml>=6.0",
+    "scipy-stubs>=1.14",
 ]
 
 [tool.uv]

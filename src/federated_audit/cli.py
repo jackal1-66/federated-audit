@@ -38,6 +38,25 @@ def _prepare(args: argparse.Namespace) -> int:
     return 0
 
 
+def _report(args: argparse.Namespace) -> int:
+    from federated_audit.report import spec, tables
+
+    args.out.mkdir(parents=True, exist_ok=True)
+    for name, (metric, rows) in spec.TABLES.items():
+        missing = [run for _, run in rows if not tables.seeds_of(run)]
+        if missing:
+            print(f"{name}: skipped, no records for {', '.join(missing)}")
+            continue
+        body = tables.site_table(rows, metric, num_resamples=args.resamples)
+        caption = (
+            f"{metric.replace('_', ' ')} on the test split; mean over seeds with a 95% "
+            f"bootstrap interval (resampling within each site, {args.resamples} replicates).\n\n"
+        )
+        (args.out / f"{name}.md").write_text(caption + body)
+        print(f"{name}: written to {args.out / (name + '.md')}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="federated-audit")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -50,6 +69,10 @@ def main(argv: list[str] | None = None) -> int:
     prep.add_argument("dataset", choices=["heart", "isic2019"])
     prep.add_argument("--workers", type=int, default=16)
     prep.set_defaults(func=_prepare)
+    rep = sub.add_parser("report", help="regenerate tables from saved run records")
+    rep.add_argument("--out", type=Path, default=Path("results"))
+    rep.add_argument("--resamples", type=int, default=1000)
+    rep.set_defaults(func=_report)
 
     args = parser.parse_args(argv)
     paths.ensure_writable()

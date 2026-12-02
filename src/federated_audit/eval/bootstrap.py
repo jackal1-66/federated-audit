@@ -33,3 +33,54 @@ def interval(
     tail = (1 - level) / 2 * 100
     low, high = np.percentile(values, [tail, 100 - tail])
     return point, float(low), float(high)
+
+
+def site_intervals(
+    metric: Metric,
+    preds_per_seed: Sequence[dict[str, tuple[np.ndarray, np.ndarray]]],
+    num_resamples: int = 1000,
+    level: float = 0.95,
+    seed: int = 0,
+) -> dict[str, tuple[float, float, float]]:
+    """Intervals for each site, the site-macro mean and the pooled metric.
+
+    Each replicate resamples test samples within every site (a stratified bootstrap: site
+    sizes stay fixed) and evaluates all quantities on that one resample, averaged over seeds.
+    """
+    sites = list(preds_per_seed[0])
+    labels = {s: preds_per_seed[0][s][1] for s in sites}
+
+    def evaluate(idx: dict[str, np.ndarray]) -> dict[str, float]:
+        out: dict[str, float] = {}
+        for s in sites:
+            out[s] = float(
+                np.mean([metric(p[s][0][idx[s]], labels[s][idx[s]]) for p in preds_per_seed])
+            )
+        out["site_macro"] = float(np.nanmean([out[s] for s in sites]))
+        out["pooled"] = float(
+            np.mean(
+                [
+                    metric(
+                        np.concatenate([p[s][0][idx[s]] for s in sites]),
+                        np.concatenate([labels[s][idx[s]] for s in sites]),
+                    )
+                    for p in preds_per_seed
+                ]
+            )
+        )
+        return out
+
+    point = evaluate({s: np.arange(len(labels[s])) for s in sites})
+    rng = np.random.default_rng(seed)
+    reps: dict[str, list[float]] = {k: [] for k in point}
+    for _ in range(num_resamples):
+        idx = {s: rng.integers(0, len(labels[s]), len(labels[s])) for s in sites}
+        for k, v in evaluate(idx).items():
+            if np.isfinite(v):
+                reps[k].append(v)
+    tail = (1 - level) / 2 * 100
+    result = {}
+    for k, v in point.items():
+        low, high = np.percentile(reps[k], [tail, 100 - tail]) if reps[k] else (np.nan, np.nan)
+        result[k] = (v, float(low), float(high))
+    return result
