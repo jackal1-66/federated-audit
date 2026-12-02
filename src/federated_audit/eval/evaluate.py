@@ -1,6 +1,6 @@
 """Evaluate a model on a list of sites: per-site and pooled metrics, plus predictions."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 import numpy as np
 import torch
@@ -18,11 +18,18 @@ def evaluate(
     task: Task,
     device: torch.device,
     num_workers: int = 0,
+    states: Mapping[str, dict[str, torch.Tensor]] | None = None,
 ) -> tuple[dict[str, dict[str, float]], Predictions]:
-    """Return ({site: metrics, "pooled": ..., "site_macro": ...}, {site: (scores, labels)})."""
+    """Return ({site: metrics, "pooled": ..., "site_macro": ...}, {site: (scores, labels)}).
+
+    If ``states`` is given, ``states[site]`` is loaded into ``model`` before that site is
+    evaluated (personalised models, e.g. FedBN).
+    """
     out: dict[str, dict[str, float]] = {}
     preds: Predictions = {}
     for site in sites:
+        if states is not None:
+            model.load_state_dict({k: v.to(device) for k, v in states[site.name].items()})
         scores, labels = metrics.predict(model, site.test, task, device, num_workers=num_workers)
         out[site.name] = metrics.compute(task, scores, labels)
         preds[site.name] = (scores, labels)

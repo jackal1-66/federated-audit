@@ -11,6 +11,9 @@ from torch import nn
 from federated_audit import paths
 from federated_audit.aggregators.base import Aggregator
 from federated_audit.aggregators.fedavg import FedAvg
+from federated_audit.aggregators.fedopt import FedOpt
+from federated_audit.aggregators.robust import Krum, Median, NormClip, TrimmedMean
+from federated_audit.aggregators.scaffold import Scaffold
 from federated_audit.config import AggregatorConfig, DatasetConfig, ModelConfig
 from federated_audit.data import dirichlet, heart, isic, synthetic
 from federated_audit.data.base import FederatedDataset
@@ -29,6 +32,12 @@ _INPUT_DIMS = {"heart": heart.NUM_FEATURES, "synthetic": synthetic.NUM_FEATURES}
 
 _AGGREGATORS: dict[str, Callable[..., Aggregator]] = {
     "fedavg": FedAvg,
+    "scaffold": Scaffold,
+    "fedopt": FedOpt,
+    "median": Median,
+    "trimmed_mean": TrimmedMean,
+    "krum": Krum,
+    "norm_clip": NormClip,
 }
 
 

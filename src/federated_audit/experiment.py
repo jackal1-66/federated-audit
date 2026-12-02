@@ -35,6 +35,7 @@ def _local_config(cfg: ExperimentConfig, rounds: int = 1) -> LocalConfig:
         optimizer=lc.optimizer,
         momentum=lc.momentum,
         weight_decay=lc.weight_decay,
+        proximal_mu=lc.proximal_mu,
         num_workers=cfg.data_workers,
     )
 
@@ -108,8 +109,10 @@ def _federated(
         data.site(cfg.holdout_site)  # raises if unknown
     training_sites = [s for s in data.sites if s.name != cfg.holdout_site]
     local = _local_config(cfg)
+    local_keys = batchnorm_keys(model_fn()) if cfg.personalisation == "batchnorm" else frozenset()
     clients = [
-        Client(s, model_fn, data.task, local, seed, device, criterion) for s in training_sites
+        Client(s, model_fn, data.task, local, seed, device, criterion, local_keys)
+        for s in training_sites
     ]
     server = Server(
         model_fn, registry.aggregator(cfg.aggregator), clients, seed, cfg.clients_per_round
@@ -125,12 +128,36 @@ def _federated(
             n for (rr, _, d), n in server.channel.traffic.items() if rr == r and d == "down"
         )
         if (r + 1) % cfg.eval_every == 0 or r == cfg.rounds - 1:
-            model.load_state_dict({k: v.to(device) for k, v in server.state.items()})
-            entry["metrics"], _ = evaluate(model, data.sites, data.task, device, cfg.data_workers)
+            entry["metrics"], _ = _evaluate_federated(model, data, clients, server, cfg, device)
         log.append(entry)
-    model.load_state_dict({k: v.to(device) for k, v in server.state.items()})
-    final, preds = evaluate(model, data.sites, data.task, device, cfg.data_workers)
+    final, preds = _evaluate_federated(model, data, clients, server, cfg, device)
     return final, preds, log
+
+
+def batchnorm_keys(model: nn.Module) -> frozenset[str]:
+    """State-dict keys of every BatchNorm layer (parameters and running statistics)."""
+    keys = set()
+    for prefix, module in model.named_modules():
+        if isinstance(module, nn.modules.batchnorm._BatchNorm):
+            keys |= {f"{prefix}.{k}" if prefix else k for k in module.state_dict()}
+    return frozenset(keys)
+
+
+def _evaluate_federated(
+    model: nn.Module,
+    data: FederatedDataset,
+    clients: list[Client],
+    server: Server,
+    cfg: ExperimentConfig,
+    device: torch.device,
+) -> tuple[dict[str, dict[str, float]], Predictions]:
+    """Each client site is scored with the model it would use; other sites get the global one."""
+    by_name = {c.name: c for c in clients}
+    states = {
+        s.name: by_name[s.name].personalise(server.state) if s.name in by_name else server.state
+        for s in data.sites
+    }
+    return evaluate(model, data.sites, data.task, device, cfg.data_workers, states)
 
 
 def _local_only(

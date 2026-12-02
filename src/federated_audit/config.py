@@ -42,6 +42,7 @@ class LocalTrainingConfig(_Strict):
     optimizer: Literal["sgd", "adam"] = "sgd"
     momentum: float = Field(default=0.0, ge=0, lt=1)
     weight_decay: float = Field(default=0.0, ge=0)
+    proximal_mu: float = Field(default=0.0, ge=0)
 
 
 class ExperimentConfig(_Strict):
@@ -55,6 +56,7 @@ class ExperimentConfig(_Strict):
     local: LocalTrainingConfig = LocalTrainingConfig()
     seeds: list[int] = Field(default=[0, 1, 2], min_length=1)
     eval_every: int = Field(default=1, ge=1)
+    personalisation: Literal["none", "batchnorm"] = "none"
     holdout_site: str | None = None
     validation_fraction: float | None = Field(default=None, gt=0, lt=1)
     device: Literal["auto", "cpu", "cuda"] = "auto"
@@ -62,9 +64,13 @@ class ExperimentConfig(_Strict):
     data_workers: int = Field(default=0, ge=0)
 
     @model_validator(mode="after")
-    def _holdout_only_federated(self) -> "ExperimentConfig":
+    def _consistent(self) -> "ExperimentConfig":
         if self.holdout_site is not None and self.mode != "federated":
             raise ValueError("holdout_site is only meaningful in federated mode")
+        if self.aggregator.name == "scaffold" and (
+            self.local.optimizer != "sgd" or self.local.momentum != 0
+        ):
+            raise ValueError("SCAFFOLD's control-variate update assumes plain SGD (no momentum)")
         return self
 
 

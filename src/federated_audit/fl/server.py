@@ -8,7 +8,7 @@ import torch
 from torch import nn
 
 from federated_audit.aggregators.base import Aggregator, ClientUpdate, State
-from federated_audit.fl.client import Client
+from federated_audit.fl.client import Client, pack, unpack
 from federated_audit.fl.messages import Channel, Message, MessageError
 from federated_audit.seeding import derive_seed
 
@@ -45,6 +45,8 @@ class Server:
         self.clients_per_round = clients_per_round or len(clients)
         self.channel = channel or Channel()
         self.state = initial_state(model_fn, seed)
+        names = [name for name, _ in model_fn().named_parameters()]
+        self.aggregator.setup(self.state, names, len(self.clients))
         self.rng = np.random.default_rng(derive_seed(seed, "sampling"))
         self.history: list[RoundLog] = []
 
@@ -56,13 +58,17 @@ class Server:
 
     def run_round(self, r: int) -> RoundLog:
         chosen = self.sample()
+        extras, meta = self.aggregator.broadcast()
+        tensors = pack(self.state, "model/") | pack(extras, "control/")
         updates = []
         for client in chosen:
             down = self.channel.send(
-                Message("model", r, "server", tensors=self.state), client.name, "down"
+                Message("model", r, "server", tensors=tensors, meta=meta), client.name, "down"
             )
             reply = self.channel.send(client.fit(down), client.name, "up")
             updates.append(self._validate(reply, client.name, r))
+        if len({frozenset(u.delta) for u in updates}) > 1:
+            raise MessageError("clients in one round sent different sets of parameters")
         self.state = self.aggregator.aggregate(self.state, updates)
         log = RoundLog(r, [c.name for c in chosen])
         self.history.append(log)
@@ -71,12 +77,19 @@ class Server:
     def _validate(self, msg: Message, client: str, r: int) -> ClientUpdate:
         if msg.kind != "update" or msg.sender != client or msg.round != r:
             raise MessageError(f"unexpected message from {client}: {msg.kind} round {msg.round}")
-        if msg.tensors.keys() != self.state.keys():
-            raise MessageError(f"{client} sent a delta with the wrong parameter names")
-        for name, t in msg.tensors.items():
-            if t.shape != self.state[name].shape or not torch.isfinite(t.float()).all():
-                raise MessageError(f"{client}: bad shape or non-finite values in {name!r}")
+        delta = unpack(msg.tensors, "delta/")
+        extras = unpack(msg.tensors, "extra/")
+        if len(delta) + len(extras) != len(msg.tensors):
+            raise MessageError(f"{client} sent tensors outside the delta/ and extra/ namespaces")
+        if not delta or not delta.keys() <= self.state.keys():
+            raise MessageError(f"{client} sent a delta with unknown or no parameter names")
+        for name, t in [*delta.items(), *extras.items()]:
+            if not torch.isfinite(t.float()).all():
+                raise MessageError(f"{client}: non-finite values in {name!r}")
+        for name, t in delta.items():
+            if t.shape != self.state[name].shape:
+                raise MessageError(f"{client}: wrong shape for {name!r}")
         n = msg.meta.get("num_samples")
         if not isinstance(n, int) or isinstance(n, bool) or n <= 0:
             raise MessageError(f"{client} reported an invalid sample count {n!r}")
-        return ClientUpdate(client, msg.tensors, n)
+        return ClientUpdate(client, delta, n, extras)
