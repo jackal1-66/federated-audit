@@ -1,0 +1,9 @@
+# Each centre alone, same number of local steps as a federated client (9 x 100).
+name: isic2019-local
+dataset: {name: isic2019}
+model: {name: efficientnet}
+mode: local
+rounds: 9
+local: {steps: 100, batch_size: 64, lr: 0.0005, optimizer: adam}
+device: cuda
+data_workers: 12

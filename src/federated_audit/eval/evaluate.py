@@ -13,13 +13,17 @@ Predictions = dict[str, tuple[np.ndarray, np.ndarray]]
 
 
 def evaluate(
-    model: nn.Module, sites: Sequence[Site], task: Task, device: torch.device
+    model: nn.Module,
+    sites: Sequence[Site],
+    task: Task,
+    device: torch.device,
+    num_workers: int = 0,
 ) -> tuple[dict[str, dict[str, float]], Predictions]:
     """Return ({site: metrics, "pooled": ..., "site_macro": ...}, {site: (scores, labels)})."""
     out: dict[str, dict[str, float]] = {}
     preds: Predictions = {}
     for site in sites:
-        scores, labels = metrics.predict(model, site.test, task, device)
+        scores, labels = metrics.predict(model, site.test, task, device, num_workers=num_workers)
         out[site.name] = metrics.compute(task, scores, labels)
         preds[site.name] = (scores, labels)
     out["pooled"] = pooled(task, preds)

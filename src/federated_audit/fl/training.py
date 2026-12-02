@@ -20,6 +20,7 @@ class LocalConfig:
     optimizer: Literal["sgd", "adam"] = "sgd"
     momentum: float = 0.0
     weight_decay: float = 0.0
+    num_workers: int = 0  # data-loading processes; does not affect results
 
 
 def _targets(y: torch.Tensor, task: Task) -> torch.Tensor:
@@ -55,7 +56,9 @@ def train(
     if n == 0:
         raise ValueError("cannot train on an empty dataset")
     batch = n if cfg.batch_size is None else cfg.batch_size
-    loader = DataLoader(dataset, batch_size=batch, shuffle=True, generator=gen)
+    loader = DataLoader(
+        dataset, batch_size=batch, shuffle=True, generator=gen, num_workers=cfg.num_workers
+    )
     opt = make_optimizer(model, cfg)
     criterion = (criterion or default_loss(task)).to(device)
     model.train()

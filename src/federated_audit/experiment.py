@@ -35,6 +35,7 @@ def _local_config(cfg: ExperimentConfig, rounds: int = 1) -> LocalConfig:
         optimizer=lc.optimizer,
         momentum=lc.momentum,
         weight_decay=lc.weight_decay,
+        num_workers=cfg.data_workers,
     )
 
 
@@ -80,7 +81,7 @@ def run(cfg: ExperimentConfig, seed: int) -> tuple[dict[str, Any], Predictions]:
             device,
             criterion,
         )
-        final, preds = evaluate(model, data.sites, data.task, device)
+        final, preds = evaluate(model, data.sites, data.task, device, cfg.data_workers)
 
     record = {
         "config": cfg.model_dump(mode="json"),
@@ -125,10 +126,10 @@ def _federated(
         )
         if (r + 1) % cfg.eval_every == 0 or r == cfg.rounds - 1:
             model.load_state_dict({k: v.to(device) for k, v in server.state.items()})
-            entry["metrics"], _ = evaluate(model, data.sites, data.task, device)
+            entry["metrics"], _ = evaluate(model, data.sites, data.task, device, cfg.data_workers)
         log.append(entry)
     model.load_state_dict({k: v.to(device) for k, v in server.state.items()})
-    final, preds = evaluate(model, data.sites, data.task, device)
+    final, preds = evaluate(model, data.sites, data.task, device, cfg.data_workers)
     return final, preds, log
 
 
@@ -159,7 +160,7 @@ def _local_only(
             device,
             criterion,
         )
-        scores, preds = evaluate(model, data.sites, data.task, device)
+        scores, preds = evaluate(model, data.sites, data.task, device, cfg.data_workers)
         cross[site.name] = scores
         final[site.name] = scores[site.name]
         own[site.name] = preds[site.name]

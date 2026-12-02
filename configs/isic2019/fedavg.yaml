@@ -1,0 +1,12 @@
+# FLamby's Fed-ISIC2019 benchmark settings: EfficientNet-B0 (ImageNet), focal loss,
+# Adam lr 5e-4, batch 64, 100 local steps per round, 9 rounds (~20 pooled epochs).
+name: isic2019-fedavg
+dataset: {name: isic2019}
+model: {name: efficientnet}
+mode: federated
+aggregator: {name: fedavg}
+rounds: 9
+local: {steps: 100, batch_size: 64, lr: 0.0005, optimizer: adam}
+eval_every: 1
+device: cuda
+data_workers: 12

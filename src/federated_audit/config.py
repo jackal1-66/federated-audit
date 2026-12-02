@@ -59,6 +59,7 @@ class ExperimentConfig(_Strict):
     validation_fraction: float | None = Field(default=None, gt=0, lt=1)
     device: Literal["auto", "cpu", "cuda"] = "auto"
     cpu_threads: int | None = Field(default=None, ge=1)  # small models run faster on one
+    data_workers: int = Field(default=0, ge=0)
 
     @model_validator(mode="after")
     def _holdout_only_federated(self) -> "ExperimentConfig":

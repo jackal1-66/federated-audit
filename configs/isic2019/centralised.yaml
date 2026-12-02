@@ -1,0 +1,9 @@
+# Pooled training, 20 epochs (FLamby's pooled baseline).
+name: isic2019-centralised
+dataset: {name: isic2019}
+model: {name: efficientnet}
+mode: centralised
+rounds: 1
+local: {epochs: 20, batch_size: 64, lr: 0.0005, optimizer: adam}
+device: cuda
+data_workers: 12
