@@ -1,0 +1,16 @@
+# End-to-end smoke test on the synthetic 3-client dataset (CPU, a few seconds).
+name: smoke
+dataset: {name: synthetic}
+model: {name: logistic}
+rounds: 5
+local: {steps: 5, batch_size: 16, lr: 0.1}
+seeds: [0, 1]
+eval_every: 1
+device: cpu
+cpu_threads: 1
+grid:
+  variants:
+    - {label: fedavg}
+    - {label: median, aggregator: {name: median}}
+    - {label: ckks, encryption: {scheme: ckks}}
+    - {label: dp, local: {dp: {epsilon: 4.0, max_grad_norm: 1.0, batch_size: 16}}}
