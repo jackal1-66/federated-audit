@@ -22,7 +22,6 @@ dependencies = [
     "matplotlib>=3.9",
     "opacus>=1.6",
     "tenseal>=0.3.18",
-    "phe>=1.5",
     "pillow>=10.4",
 ]
 
@@ -30,6 +29,7 @@ dependencies = [
 cpu = ["torch==2.14.1", "torchvision==0.29.1"]
 cu126 = ["torch==2.14.1", "torchvision==0.29.1"]
 flamby = ["flamby[heart,isic2019]"]
+paillier = ["phe>=1.5"]  # GPL-3.0; only for the Paillier overhead comparison
 
 [project.scripts]
 federated-audit = "federated_audit.cli:main"
@@ -45,6 +45,7 @@ dev = [
     "types-pyyaml>=6.0",
     "scipy-stubs>=1.14",
     "scikit-image>=0.24",
+    "phe>=1.5",
 ]
 
 [tool.uv]

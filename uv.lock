@@ -419,7 +419,6 @@ dependencies = [
     { name = "numpy" },
     { name = "opacus" },
     { name = "pandas" },
-    { name = "phe" },
     { name = "pillow" },
     { name = "pydantic" },
     { name = "pyyaml" },
@@ -442,11 +441,15 @@ cu126 = [
 flamby = [
     { name = "flamby", extra = ["heart", "isic2019"] },
 ]
+paillier = [
+    { name = "phe" },
+]
 
 [package.dev-dependencies]
 dev = [
     { name = "mypy" },
     { name = "pandas-stubs" },
+    { name = "phe" },
     { name = "pre-commit" },
     { name = "pytest" },
     { name = "pytest-cov" },
@@ -463,7 +466,7 @@ requires-dist = [
     { name = "numpy", specifier = ">=2.0" },
     { name = "opacus", specifier = ">=1.6" },
     { name = "pandas", specifier = ">=2.2" },
-    { name = "phe", specifier = ">=1.5" },
+    { name = "phe", marker = "extra == 'paillier'", specifier = ">=1.5" },
     { name = "pillow", specifier = ">=10.4" },
     { name = "pydantic", specifier = ">=2.8" },
     { name = "pyyaml", specifier = ">=6.0" },
@@ -475,12 +478,13 @@ requires-dist = [
     { name = "torchvision", marker = "extra == 'cpu'", specifier = "==0.29.1", index = "https://download.pytorch.org/whl/cpu", conflict = { package = "federated-audit", extra = "cpu" } },
     { name = "torchvision", marker = "extra == 'cu126'", specifier = "==0.29.1", index = "https://download.pytorch.org/whl/cu126", conflict = { package = "federated-audit", extra = "cu126" } },
 ]
-provides-extras = ["cpu", "cu126", "flamby"]
+provides-extras = ["cpu", "cu126", "flamby", "paillier"]
 
 [package.metadata.requires-dev]
 dev = [
     { name = "mypy", specifier = ">=1.13" },
     { name = "pandas-stubs", specifier = ">=2.2" },
+    { name = "phe", specifier = ">=1.5" },
     { name = "pre-commit", specifier = ">=4.0" },
     { name = "pytest", specifier = ">=8.3" },
     { name = "pytest-cov", specifier = ">=5.0" },

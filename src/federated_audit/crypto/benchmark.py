@@ -17,7 +17,7 @@ import numpy as np
 import torch
 from torch import nn
 
-from federated_audit.crypto import ckks, paillier, secagg
+from federated_audit.crypto import ckks, secagg
 from federated_audit.fl.messages import Message, encode
 from federated_audit.models import lora, tabular, vision, vision_small
 
@@ -92,11 +92,15 @@ def bench_secagg(length: int, clients: int) -> dict[str, Any]:
 
 
 def _paillier_chunk(args: tuple[Any, list[float]]) -> list[Any]:
+    from federated_audit.crypto import paillier  # optional extra (GPL-3.0)
+
     public, values = args
     return paillier.encrypt(public, values)
 
 
 def bench_paillier(length: int, clients: int, workers: int) -> dict[str, Any]:
+    from federated_audit.crypto import paillier  # optional extra (GPL-3.0)
+
     public, private = paillier.keypair(2048)
     values = np.random.default_rng(0).normal(0, 1e-3, length).tolist()
     chunks = [values[i : i + 256] for i in range(0, length, 256)]
