@@ -34,8 +34,11 @@ hold against one or two sign-flipping clients out of 6. A trimmed mean that trim
 side holds for at most k attackers (`results/heart_robustness.md`).
 
 **Does not protect against:**
-- Attackers beyond the rule's tolerance, or attacks designed to look like honest updates. Our
-  attacks are easy to detect, so these results are an upper bound on robustness.
+- Attackers beyond the rule's tolerance, or attacks designed to look like honest updates. A
+  backdoor from one Fed-ISIC2019 centre out of six reaches an attack success rate of 0.92 under
+  the median (control without poisoning: 0.13), because its update resembles honest training
+  (`results/isic2019_backdoor.md`). Our sign-flip attacks are easy to detect, so those results
+  are an upper bound on robustness.
 - Privacy leaks: the server must see every individual update.
 
 **Cost:** these rules ignore sample counts, which shifts weight towards small sites. On the
