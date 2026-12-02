@@ -121,16 +121,47 @@ def train_federated(
     if cfg.holdout_site is not None:
         data.site(cfg.holdout_site)  # raises if unknown
     training_sites = [s for s in data.sites if s.name != cfg.holdout_site]
+    clients, privacy = build_clients(cfg, seed, training_sites, data, model_fn, criterion, device)
+    aggregator, client_privacy = _aggregator(cfg, len(clients), seed)
+    privacy |= client_privacy
+    server = Server(model_fn, aggregator, clients, seed, cfg.clients_per_round)
+    model = model_fn().to(device)
+    log: list[dict[str, Any]] = []
+    for r in range(cfg.rounds):
+        entry: dict[str, Any] = {"round": r, "clients": server.run_round(r).clients}
+        entry["bytes_up"] = sum(
+            n for (rr, _, d), n in server.channel.traffic.items() if rr == r and d == "up"
+        )
+        entry["bytes_down"] = sum(
+            n for (rr, _, d), n in server.channel.traffic.items() if rr == r and d == "down"
+        )
+        last = r == cfg.rounds - 1
+        if evaluate_rounds and ((r + 1) % cfg.eval_every == 0 or last):
+            entry["metrics"], _ = _evaluate_federated(model, data, clients, server, cfg, device)
+        log.append(entry)
+    return server, clients, log, privacy
+
+
+def build_clients(
+    cfg: ExperimentConfig,
+    seed: int,
+    sites: list[Site],
+    data: FederatedDataset,
+    model_fn: Callable[[], nn.Module],
+    criterion: nn.Module,
+    device: torch.device,
+) -> tuple[list[Client], dict[str, Any]]:
+    """Honest, malicious and DP clients for ``sites``, plus the resolved DP parameters."""
     local = _local_config(cfg)
     local_keys = batchnorm_keys(model_fn()) if cfg.personalisation == "batchnorm" else frozenset()
     attack = cfg.attack
     if attack is not None:
-        unknown = set(attack.clients) - {s.name for s in training_sites}
+        unknown = set(attack.clients) - {s.name for s in sites}
         if unknown:
             raise ValueError(f"attack names clients that are not training: {sorted(unknown)}")
-    dp_per_client, privacy = _sample_dp(cfg, training_sites)
+    dp_per_client, privacy = _sample_dp(cfg, sites)
     clients: list[Client] = []
-    for s in training_sites:
+    for s in sites:
         if attack is not None and s.name in attack.clients:
             poisoned = poisoned_site(
                 s, attack.kind, data.num_classes, attack.target, attack.fraction, seed
@@ -164,24 +195,7 @@ def train_federated(
                     dp=dp_per_client.get(s.name),
                 )
             )
-    aggregator, client_privacy = _aggregator(cfg, len(clients), seed)
-    privacy |= client_privacy
-    server = Server(model_fn, aggregator, clients, seed, cfg.clients_per_round)
-    model = model_fn().to(device)
-    log: list[dict[str, Any]] = []
-    for r in range(cfg.rounds):
-        entry: dict[str, Any] = {"round": r, "clients": server.run_round(r).clients}
-        entry["bytes_up"] = sum(
-            n for (rr, _, d), n in server.channel.traffic.items() if rr == r and d == "up"
-        )
-        entry["bytes_down"] = sum(
-            n for (rr, _, d), n in server.channel.traffic.items() if rr == r and d == "down"
-        )
-        last = r == cfg.rounds - 1
-        if evaluate_rounds and ((r + 1) % cfg.eval_every == 0 or last):
-            entry["metrics"], _ = _evaluate_federated(model, data, clients, server, cfg, device)
-        log.append(entry)
-    return server, clients, log, privacy
+    return clients, privacy
 
 
 def _federated(
