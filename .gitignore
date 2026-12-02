@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+
+# Tooling caches
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Data and run outputs (these live under $FEDERATED_AUDIT_HOME; ignored here as a safeguard)
+/data/
+/runs/
+/checkpoints/
+/cache/
+*.pt
+*.pth
+*.ckpt
+*.npz
+*.npy
+*.bin
+*.seal
+*.tar
+*.tar.gz
+*.zip
+*.jpg
+*.jpeg
+
+# Secrets and deployment material
+.env
+*.key
+*.pem
+*.crt
+*.csr
