@@ -45,6 +45,14 @@ class LocalTrainingConfig(_Strict):
     proximal_mu: float = Field(default=0.0, ge=0)
 
 
+class AttackConfig(_Strict):
+    kind: Literal["label_flip", "sign_flip", "scale", "backdoor"]
+    clients: list[str] = Field(min_length=1)
+    scale: float = Field(default=1.0, gt=0)
+    target: int = Field(default=0, ge=0)  # backdoor target class
+    fraction: float = Field(default=0.5, gt=0, le=1)  # share of a backdoor client's data poisoned
+
+
 class ExperimentConfig(_Strict):
     name: str = Field(pattern=r"^[a-z0-9][a-z0-9_.-]*$")
     dataset: DatasetConfig
@@ -57,6 +65,7 @@ class ExperimentConfig(_Strict):
     seeds: list[int] = Field(default=[0, 1, 2], min_length=1)
     eval_every: int = Field(default=1, ge=1)
     personalisation: Literal["none", "batchnorm"] = "none"
+    attack: AttackConfig | None = None
     holdout_site: str | None = None
     validation_fraction: float | None = Field(default=None, gt=0, lt=1)
     device: Literal["auto", "cpu", "cuda"] = "auto"
@@ -67,6 +76,8 @@ class ExperimentConfig(_Strict):
     def _consistent(self) -> "ExperimentConfig":
         if self.holdout_site is not None and self.mode != "federated":
             raise ValueError("holdout_site is only meaningful in federated mode")
+        if self.attack is not None and self.mode != "federated":
+            raise ValueError("attacks are only meaningful in federated mode")
         if self.aggregator.name == "scaffold" and (
             self.local.optimizer != "sgd" or self.local.momentum != 0
         ):

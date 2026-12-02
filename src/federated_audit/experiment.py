@@ -9,8 +9,11 @@ from torch import nn
 from torch.utils.data import ConcatDataset
 
 from federated_audit import registry
-from federated_audit.config import ExperimentConfig
-from federated_audit.data.base import FederatedDataset, Sample, split_validation
+from federated_audit.attacks.backdoor import Triggered
+from federated_audit.attacks.malicious import MaliciousClient, poisoned_site
+from federated_audit.config import AttackConfig, ExperimentConfig
+from federated_audit.data.base import FederatedDataset, Sample, labels_of, split_validation
+from federated_audit.eval import metrics
 from federated_audit.eval.evaluate import Predictions, evaluate, pooled, site_macro
 from federated_audit.fl.client import Client
 from federated_audit.fl.server import Server, initial_state
@@ -110,10 +113,35 @@ def _federated(
     training_sites = [s for s in data.sites if s.name != cfg.holdout_site]
     local = _local_config(cfg)
     local_keys = batchnorm_keys(model_fn()) if cfg.personalisation == "batchnorm" else frozenset()
-    clients = [
-        Client(s, model_fn, data.task, local, seed, device, criterion, local_keys)
-        for s in training_sites
-    ]
+    attack = cfg.attack
+    if attack is not None:
+        unknown = set(attack.clients) - {s.name for s in training_sites}
+        if unknown:
+            raise ValueError(f"attack names clients that are not training: {sorted(unknown)}")
+    clients: list[Client] = []
+    for s in training_sites:
+        if attack is not None and s.name in attack.clients:
+            poisoned = poisoned_site(
+                s, attack.kind, data.num_classes, attack.target, attack.fraction, seed
+            )
+            clients.append(
+                MaliciousClient(
+                    poisoned,
+                    model_fn,
+                    data.task,
+                    local,
+                    seed,
+                    device,
+                    criterion,
+                    local_keys,
+                    kind=attack.kind,
+                    scale=attack.scale,
+                )
+            )
+        else:
+            clients.append(
+                Client(s, model_fn, data.task, local, seed, device, criterion, local_keys)
+            )
     server = Server(
         model_fn, registry.aggregator(cfg.aggregator), clients, seed, cfg.clients_per_round
     )
@@ -131,7 +159,39 @@ def _federated(
             entry["metrics"], _ = _evaluate_federated(model, data, clients, server, cfg, device)
         log.append(entry)
     final, preds = _evaluate_federated(model, data, clients, server, cfg, device)
+    if attack is not None and attack.kind == "backdoor":
+        asr = _attack_success_rate(model, data, clients, server, attack, cfg, device)
+        final["attack"] = {"asr": asr}
     return final, preds, log
+
+
+def _attack_success_rate(
+    model: nn.Module,
+    data: FederatedDataset,
+    clients: list[Client],
+    server: Server,
+    attack: AttackConfig,
+    cfg: ExperimentConfig,
+    device: torch.device,
+) -> float:
+    """Share of triggered test images from non-target classes classified as the target."""
+    by_name = {c.name: c for c in clients}
+    hits = total = 0
+    for site in data.sites:
+        state = (
+            by_name[site.name].personalise(server.state) if site.name in by_name else server.state
+        )
+        model.load_state_dict({k: v.to(device) for k, v in state.items()})
+        triggered = Triggered(site.test, attack.target, labels_of(site.test).tolist())
+        if len(triggered) == 0:
+            continue
+        scores, _ = metrics.predict(
+            model, triggered, data.task, device, num_workers=cfg.data_workers
+        )
+        pred = scores.argmax(axis=1) if scores.ndim == 2 else (scores > 0.5).astype(int)
+        hits += int((pred == attack.target).sum())
+        total += len(triggered)
+    return hits / total
 
 
 def batchnorm_keys(model: nn.Module) -> frozenset[str]:
