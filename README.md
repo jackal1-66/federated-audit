@@ -21,9 +21,10 @@ records by one command.
 - **The choice of optimisation method barely matters on Heart.** All ten aggregators are within
   0.01 site-macro AUC. Robust aggregators shift weight towards small sites and need about twice
   as many rounds to reach a target.
-- **Robust aggregation works against crude attackers and costs little without them.** Two
-  sign-flipping clients out of six drive FedAvg to AUC 0.298; the coordinate-wise median keeps
-  0.793. A trimmed mean that trims one value per side fails with two attackers (0.519).
+- **Robust aggregation stops crude attackers, not subtle ones.** Two sign-flipping clients out of
+  six drive FedAvg to AUC 0.298; the coordinate-wise median keeps 0.793. But a backdoor from one
+  ISIC centre out of six makes 82% of triggered lesions "benign" under FedAvg (control: 10%),
+  and the median does not help (92%), while clean accuracy barely changes.
 - **A formal ε and measured leakage are far apart.** Against an overfitting MLP, LiRA reaches
   AUC 0.734; sample-level DP-SGD at ε = 8 brings it to 0.509 (chance), although the ε = 8
   guarantee allows a perfect attack. The logistic model shows no measurable leakage even without
@@ -96,7 +97,18 @@ re-split into 6 clients, attackers send −4× their update
 | norm clipping | 0.839 [0.75, 0.90] | 15.5 | 0.776 [0.73, 0.82] | 0.731 [0.68, 0.78] |
 
 Fed-ISIC2019, test balanced accuracy, site-macro ([`isic2019_baselines.md`](results/isic2019_baselines.md)):
-local only 0.666 [0.64, 0.72], centralised 0.705 [0.67, 0.73], FedAvg 0.630 [0.59, 0.67].
+local only 0.666 [0.64, 0.72], centralised 0.705 [0.67, 0.73], FedAvg 0.630 [0.59, 0.67],
+FedBN 0.647 [0.60, 0.68]. FedBN recovers the centre FedAvg hurts most (MSK 0.441 → 0.580) but
+not the overall gap to local training.
+
+Backdoor on Fed-ISIC2019, one centre of six, attack success rate (share of triggered test images
+of other classes predicted benign; one seed) ([`isic2019_backdoor.md`](results/isic2019_backdoor.md)):
+
+| attack | FedAvg | median |
+|---|---|---|
+| none (trigger only, control) | 0.097 | 0.130 |
+| poisoning half of one centre's images | 0.824 | 0.923 |
+| poisoning plus model replacement (x5) | 0.999 | 0.984 |
 
 ### Differential privacy: utility and measured leakage
 
