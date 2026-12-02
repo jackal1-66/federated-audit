@@ -124,6 +124,24 @@ def _he_bench(args: argparse.Namespace) -> int:
     return 0
 
 
+def _inversion(args: argparse.Namespace) -> int:
+    import torch
+
+    from federated_audit.attacks import inversion_experiment
+
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    res = inversion_experiment.run(
+        args.batch, args.trials, args.iterations, device, args.out / "figures"
+    )
+    for row in res["rows"]:
+        print(
+            f"batch {row['batch']:2d} trial {row['trial']} {row['setting']:10s} "
+            f"PSNR {row['psnr']:6.2f} SSIM {row['ssim']:.3f}",
+            flush=True,
+        )
+    return 0
+
+
 def _prepare(args: argparse.Namespace) -> int:
     from federated_audit.data import heart, isic
 
@@ -197,6 +215,13 @@ def main(argv: list[str] | None = None) -> int:
     bench.add_argument("--clients", type=int, default=6)
     bench.add_argument("--workers", type=int, default=16, help="processes for Paillier encryption")
     bench.set_defaults(func=_he_bench)
+
+    inv = sub.add_parser("inversion", help="gradient inversion of ISIC client updates")
+    inv.add_argument("--batch", type=int, nargs="+", default=[1, 4, 16])
+    inv.add_argument("--trials", type=int, default=4)
+    inv.add_argument("--iterations", type=int, default=2000)
+    inv.add_argument("--out", type=Path, default=Path("results"))
+    inv.set_defaults(func=_inversion)
 
     prep = sub.add_parser("prepare", help="download and preprocess a dataset")
     prep.add_argument("dataset", choices=["heart", "isic2019"])
