@@ -85,6 +85,25 @@ def _tune(args: argparse.Namespace) -> int:
     return 0
 
 
+def _membership(args: argparse.Namespace) -> int:
+    from federated_audit import config, paths
+    from federated_audit.attacks import membership_experiment
+
+    for cfg in config.load(args.config):
+        if (paths.runs_dir() / cfg.name / "membership.json").exists() and not args.force:
+            print(f"{cfg.name}: membership results exist, skipped (use --force to rerun)")
+            continue
+        s = membership_experiment.run(cfg, args.models, args.targets, args.jobs)
+        lira, bound = s["attacks"]["lira"], s["bound"]
+        print(
+            f"{cfg.name}: eps={s['epsilon']:.2f} LiRA AUC {lira['auc']:.3f} "
+            f"TPR@1% {lira['tpr_at_1pct']:.3f} (bound AUC {bound['auc']:.3f}, "
+            f"TPR@1% {bound['tpr_at_1pct']:.3f})",
+            flush=True,
+        )
+    return 0
+
+
 def _prepare(args: argparse.Namespace) -> int:
     from federated_audit.data import heart, isic
 
@@ -132,6 +151,14 @@ def main(argv: list[str] | None = None) -> int:
     tune.add_argument("--jobs", type=int, default=1)
     tune.add_argument("--out", type=Path, default=Path("results"))
     tune.set_defaults(func=_tune)
+
+    mia = sub.add_parser("membership", help="train shadow models and run membership attacks")
+    mia.add_argument("config", type=Path)
+    mia.add_argument("--models", type=int, default=32, help="models trained per variant")
+    mia.add_argument("--targets", type=int, default=4, help="models attacked (others are shadows)")
+    mia.add_argument("--jobs", type=int, default=8)
+    mia.add_argument("--force", action="store_true")
+    mia.set_defaults(func=_membership)
 
     prep = sub.add_parser("prepare", help="download and preprocess a dataset")
     prep.add_argument("dataset", choices=["heart", "isic2019"])

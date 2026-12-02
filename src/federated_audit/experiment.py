@@ -25,7 +25,7 @@ from federated_audit.privacy.dpsgd import DPConfig
 from federated_audit.seeding import derive_seed, generator, seed_everything
 
 
-def _device(cfg: ExperimentConfig) -> torch.device:
+def device_for(cfg: ExperimentConfig) -> torch.device:
     if cfg.device == "auto":
         return torch.device("cuda" if torch.cuda.is_available() else "cpu")
     return torch.device(cfg.device)
@@ -66,7 +66,7 @@ def run(cfg: ExperimentConfig, seed: int) -> tuple[dict[str, Any], Predictions]:
     seed_everything(seed)
     if cfg.cpu_threads is not None:
         torch.set_num_threads(cfg.cpu_threads)
-    device = _device(cfg)
+    device = device_for(cfg)
     data = _prepare(cfg, seed)
     model_fn = registry.model_fn(cfg.model, data)
     criterion = registry.loss(data)
