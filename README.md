@@ -47,6 +47,7 @@ Requires Python 3.12 and [uv](https://docs.astral.sh/uv/).
 git clone <this repository> && cd federated-audit
 uv sync --extra cu126      # CUDA 12 GPU (kernels include sm_70, e.g. V100)
 # or: uv sync --extra cpu  # CPU only
+# optional extras: flamby (dataset scripts), deploy (MQTT), flower, paillier (GPL-3.0)
 export FEDERATED_AUDIT_HOME=/path/with/space   # datasets, run records, caches
 ```
 
@@ -120,6 +121,25 @@ whole hospital's data (δ = 1e-5); the server must be trusted to add the noise. 
 ![Utility per hospital vs epsilon](results/figures/dp_utility.png)
 ![Membership leakage vs the DP bound](results/figures/membership.png)
 
+### Gradient inversion of client updates
+
+One client takes a single SGD step on a batch of Fed-ISIC2019 images (64 x 64) and the server
+sees the update; the attacker knows the labels and inverts the gradient
+([`isic2019_inversion.md`](results/isic2019_inversion.md)). PSNR of a random image is about
+7-8 dB.
+
+| batch size | no DP | clipping only (C = 1) | DP-SGD step, σ = 0.1 |
+|---|---|---|---|
+| 1 | 26.9 dB, SSIM 0.60 | 26.0 dB, SSIM 0.55 | 9.3 dB, SSIM 0.01 |
+| 4 | 12.2 dB, SSIM 0.13 | 12.1 dB, SSIM 0.13 | 7.6 dB, SSIM 0.01 |
+| 16 | 12.1 dB, SSIM 0.05 | 12.2 dB, SSIM 0.06 | 7.5 dB, SSIM 0.01 |
+
+A single-image update leaks the image; clipping alone does nothing against this attack (the
+attack matches the gradient's direction, which clipping preserves); a little noise destroys
+the reconstruction. Larger batches defeat this attack configuration, which is not a guarantee.
+
+![Gradient inversion examples](results/figures/inversion_grid.png)
+
 ### Encryption and secure aggregation: overhead
 
 Per client per round, 6 clients ([`secure_overhead.md`](results/secure_overhead.md)). CKKS:
@@ -136,6 +156,18 @@ are exact serialised message sizes.
 
 ![Communication cost of secure aggregation](results/figures/overhead.png)
 
+## Deployment over MQTT
+
+`deploy/` runs the same protocol as separate processes or Docker containers (a server, one
+client per hospital and an Eclipse Mosquitto broker) with TLS 1.3, mutual certificate
+authentication from our own CA, per-client topic ACLs, outbound-only clients, chunked messages
+with integrity hashes, and emulated network delay and bandwidth. On one host with 25 ms emulated
+delay, 40 rounds of Fed-Heart-Disease took 11.5 s, and the final model was **identical** to the
+simulated run of the same configuration. `deploy/demo_rotation.sh` demonstrates certificate
+revocation and rotation against a live broker. `federated-audit flower` runs the same
+aggregators as Flower strategies: with our aggregator the result is identical to our simulation;
+Flower's own FedAvg agrees to 1.2e-7. See [`docs/deployment.md`](docs/deployment.md).
+
 ## Reproducing everything
 
 ```bash
@@ -144,6 +176,8 @@ uv run federated-audit tune <config>               # validation-only tuning grid
 uv run federated-audit membership <config>         # shadow models and membership attacks
 uv run federated-audit he-bench                    # encryption overhead
 uv run federated-audit inversion                   # gradient inversion on ISIC updates
+uv run federated-audit serve | join <config>       # deployment over MQTT (see docs/deployment.md)
+uv run federated-audit flower <config>             # the same aggregators inside Flower
 uv run federated-audit report                      # all tables and figures from run records
 ```
 
@@ -151,8 +185,9 @@ Configs are in `configs/`; each states where its hyper-parameters came from.
 
 ## Limitations
 
-- **Simulation on one machine.** Clients and server run in one process; communication is
-  measured in bytes, not in network time.
+- **One machine.** Experiments run in one process; the MQTT deployment runs in separate
+  containers but on a single host, with emulated rather than real network conditions.
+  Communication is measured in bytes, not in real network time.
 - **Few sites.** Four and six hospitals limit what robust aggregation and client-level DP can do,
   and make per-site intervals wide (Switzerland has 16 test patients).
 - **Public research datasets**, not a clinical deployment. Results do not transfer automatically
