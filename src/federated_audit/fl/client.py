@@ -14,6 +14,7 @@ from torch import nn
 from federated_audit.data.base import Site, Task
 from federated_audit.fl.messages import Message
 from federated_audit.fl.training import LocalConfig, State, full_gradient, train
+from federated_audit.privacy.dpsgd import DPConfig
 from federated_audit.seeding import generator
 
 
@@ -36,6 +37,7 @@ class Client:
         device: torch.device,
         criterion: nn.Module | None = None,
         local_keys: frozenset[str] = frozenset(),
+        dp: DPConfig | None = None,
     ) -> None:
         self.name = site.name
         self.site = site
@@ -45,6 +47,7 @@ class Client:
         self.device = device
         self.criterion = criterion
         self.local_keys = local_keys
+        self.dp = dp
         # One generator for the client's lifetime: data order continues across rounds.
         self.gen = generator(seed, "client", site.name)
         self.local_state: State = {}  # entries never shared (FedBN)
@@ -83,6 +86,7 @@ class Client:
             self.criterion,
             anchor=anchor,
             correction=correction,
+            dp=self.dp,
         )
 
         end = model.state_dict()

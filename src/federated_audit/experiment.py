@@ -9,16 +9,20 @@ from torch import nn
 from torch.utils.data import ConcatDataset
 
 from federated_audit import registry
+from federated_audit.aggregators.base import Aggregator
 from federated_audit.attacks.backdoor import Triggered
 from federated_audit.attacks.malicious import MaliciousClient, poisoned_site
 from federated_audit.config import AttackConfig, ExperimentConfig
-from federated_audit.data.base import FederatedDataset, Sample, labels_of, split_validation
+from federated_audit.data.base import FederatedDataset, Sample, Site, labels_of, split_validation
 from federated_audit.eval import metrics
 from federated_audit.eval.evaluate import Predictions, evaluate, pooled, site_macro
 from federated_audit.fl.client import Client
 from federated_audit.fl.server import Server, initial_state
 from federated_audit.fl.training import LocalConfig, train
-from federated_audit.seeding import generator, seed_everything
+from federated_audit.privacy import accounting
+from federated_audit.privacy.dp_fedavg import DPFedAvg
+from federated_audit.privacy.dpsgd import DPConfig
+from federated_audit.seeding import derive_seed, generator, seed_everything
 
 
 def _device(cfg: ExperimentConfig) -> torch.device:
@@ -118,6 +122,7 @@ def _federated(
         unknown = set(attack.clients) - {s.name for s in training_sites}
         if unknown:
             raise ValueError(f"attack names clients that are not training: {sorted(unknown)}")
+    dp_per_client, privacy = _sample_dp(cfg, training_sites)
     clients: list[Client] = []
     for s in training_sites:
         if attack is not None and s.name in attack.clients:
@@ -134,17 +139,28 @@ def _federated(
                     device,
                     criterion,
                     local_keys,
+                    dp=dp_per_client.get(s.name),
                     kind=attack.kind,
                     scale=attack.scale,
                 )
             )
         else:
             clients.append(
-                Client(s, model_fn, data.task, local, seed, device, criterion, local_keys)
+                Client(
+                    s,
+                    model_fn,
+                    data.task,
+                    local,
+                    seed,
+                    device,
+                    criterion,
+                    local_keys,
+                    dp=dp_per_client.get(s.name),
+                )
             )
-    server = Server(
-        model_fn, registry.aggregator(cfg.aggregator), clients, seed, cfg.clients_per_round
-    )
+    aggregator, client_privacy = _aggregator(cfg, len(clients), seed)
+    privacy |= client_privacy
+    server = Server(model_fn, aggregator, clients, seed, cfg.clients_per_round)
     model = model_fn().to(device)
     log: list[dict[str, Any]] = []
     for r in range(cfg.rounds):
@@ -162,7 +178,58 @@ def _federated(
     if attack is not None and attack.kind == "backdoor":
         asr = _attack_success_rate(model, data, clients, server, attack, cfg, device)
         final["attack"] = {"asr": asr}
+    if privacy:
+        final["privacy"] = privacy
     return final, preds, log
+
+
+def _sample_dp(
+    cfg: ExperimentConfig, sites: list[Site]
+) -> tuple[dict[str, DPConfig], dict[str, Any]]:
+    """Per-client DP-SGD settings calibrated to the target epsilon over all local steps."""
+    dp = cfg.local.dp
+    if dp is None:
+        return {}, {}
+    steps = cfg.rounds * (cfg.local.steps or 0)
+    per_client: dict[str, DPConfig] = {}
+    summary: dict[str, Any] = {}
+    for site in sites:
+        n = len(site.train)  # type: ignore[arg-type]
+        rate = min(1.0, dp.batch_size / n)
+        delta = dp.delta if dp.delta is not None else 1.0 / n
+        sigma = accounting.noise_multiplier_for(dp.epsilon, delta, rate, steps)
+        per_client[site.name] = DPConfig(sigma, dp.max_grad_norm, rate)
+        summary[site.name] = {
+            "noise_multiplier": sigma,
+            "sample_rate": rate,
+            "steps": steps,
+            "delta": delta,
+            "epsilon": accounting.epsilon(sigma, rate, steps, delta),
+        }
+    return per_client, {"level": "sample", "server_trusted": False, "clients": summary}
+
+
+def _aggregator(
+    cfg: ExperimentConfig, num_clients: int, seed: int
+) -> tuple[Aggregator, dict[str, Any]]:
+    """Build the aggregator; client-level DP is calibrated here to the target epsilon."""
+    if cfg.aggregator.name != "dp_fedavg":
+        return registry.aggregator(cfg.aggregator), {}
+    params = dict(cfg.aggregator.params)
+    target, delta = float(params["epsilon"]), float(params.get("delta", 1e-5))
+    rate = (cfg.clients_per_round or num_clients) / num_clients
+    z = accounting.noise_multiplier_for(target, delta, rate, cfg.rounds)
+    aggregator = DPFedAvg(float(params["max_norm"]), z, derive_seed(seed, "dp_fedavg"))
+    privacy = {
+        "level": "client",
+        "server_trusted": True,
+        "noise_multiplier": z,
+        "sample_rate": rate,
+        "rounds": cfg.rounds,
+        "delta": delta,
+        "epsilon": accounting.epsilon(z, rate, cfg.rounds, delta),
+    }
+    return aggregator, privacy
 
 
 def _attack_success_rate(

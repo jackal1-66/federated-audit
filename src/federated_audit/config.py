@@ -37,6 +37,15 @@ class AggregatorConfig(_Strict):
     params: dict[str, float | int | str | bool] = Field(default_factory=dict)
 
 
+class SampleDPConfig(_Strict):
+    """Sample-level DP-SGD on each client, calibrated per client to a target epsilon."""
+
+    epsilon: float = Field(gt=0)
+    delta: float | None = Field(default=None, gt=0, lt=1)  # default 1 / (client sample count)
+    max_grad_norm: float = Field(gt=0)
+    batch_size: int = Field(ge=1)  # expected Poisson batch size; sample rate = batch / n
+
+
 class LocalTrainingConfig(_Strict):
     epochs: int = Field(default=1, ge=1)
     steps: int | None = Field(default=None, ge=1)
@@ -46,6 +55,7 @@ class LocalTrainingConfig(_Strict):
     momentum: float = Field(default=0.0, ge=0, lt=1)
     weight_decay: float = Field(default=0.0, ge=0)
     proximal_mu: float = Field(default=0.0, ge=0)
+    dp: SampleDPConfig | None = None
 
 
 class AttackConfig(_Strict):
@@ -81,6 +91,10 @@ class ExperimentConfig(_Strict):
             raise ValueError("holdout_site is only meaningful in federated mode")
         if self.attack is not None and self.mode != "federated":
             raise ValueError("attacks are only meaningful in federated mode")
+        if self.local.dp is not None and (
+            self.local.steps is None or self.local.optimizer != "sgd" or self.local.momentum != 0
+        ):
+            raise ValueError("DP-SGD needs local.steps and plain SGD (no momentum)")
         if self.aggregator.name == "scaffold" and (
             self.local.optimizer != "sgd" or self.local.momentum != 0
         ):

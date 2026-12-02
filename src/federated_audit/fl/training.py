@@ -9,6 +9,7 @@ from torch.utils.data import DataLoader, Dataset
 
 from federated_audit.data.base import Task
 from federated_audit.fl.losses import default_loss
+from federated_audit.privacy.dpsgd import DPConfig, train_dp
 
 State = dict[str, torch.Tensor]
 
@@ -48,6 +49,7 @@ def train(
     criterion: nn.Module | None = None,
     anchor: State | None = None,
     correction: State | None = None,
+    dp: DPConfig | None = None,
 ) -> int:
     """Train ``model`` in place; return the number of optimiser steps taken.
 
@@ -59,11 +61,16 @@ def train(
     - SCAFFOLD: ``correction`` (the control-variate difference c - c_i).
 
     A fresh optimiser is created on each call, so optimiser state (momentum, Adam moments)
-    does not carry over between federated rounds.
+    does not carry over between federated rounds. With ``dp`` set, the steps are DP-SGD steps
+    (Poisson batches, per-sample clipping, Gaussian noise) instead.
     """
     n = len(dataset)  # type: ignore[arg-type]
     if n == 0:
         raise ValueError("cannot train on an empty dataset")
+    if dp is not None:
+        if cfg.steps is None or anchor is not None or correction is not None:
+            raise ValueError("DP-SGD runs a fixed number of plain SGD steps")
+        return train_dp(model, dataset, dp, cfg.steps, cfg.lr, task, gen, device, criterion)
     if cfg.proximal_mu > 0 and anchor is None:
         raise ValueError("proximal_mu > 0 needs the global parameters as anchor")
     batch = n if cfg.batch_size is None else cfg.batch_size

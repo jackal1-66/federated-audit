@@ -8,7 +8,11 @@ from opacus.accountants.utils import get_noise_multiplier
 from opacus.optimizers import DPOptimizer
 from torch import nn
 
+from federated_audit.aggregators.base import ClientUpdate
+from federated_audit.config import ExperimentConfig
+from federated_audit.experiment import run
 from federated_audit.privacy import accounting
+from federated_audit.privacy.dp_fedavg import DPFedAvg
 from federated_audit.privacy.dpsgd import (
     DPConfig,
     check_compatible,
@@ -120,3 +124,65 @@ def test_poisson_batches_have_expected_size() -> None:
 def test_batchnorm_is_rejected() -> None:
     with pytest.raises(ValueError, match="BatchNorm"):
         check_compatible(nn.Sequential(nn.Linear(3, 3), nn.BatchNorm1d(3)))
+
+
+def _deltas(*vectors: list[float]) -> list[ClientUpdate]:
+    return [
+        ClientUpdate(f"c{i}", {"w": torch.tensor(v, dtype=torch.float32)}, 100 * (i + 1))
+        for i, v in enumerate(vectors)
+    ]
+
+
+def test_dp_fedavg_without_noise_is_unweighted_clipped_mean() -> None:
+    state = {"w": torch.zeros(2)}
+    ups = _deltas([3.0, 4.0], [0.0, 1.0])
+    out = DPFedAvg(max_norm=100.0, noise_multiplier=0.0).aggregate(state, ups)
+    torch.testing.assert_close(out["w"], torch.tensor([1.5, 2.5]))  # sizes ignored
+    out = DPFedAvg(max_norm=1.0, noise_multiplier=0.0).aggregate(state, ups)
+    torch.testing.assert_close(out["w"], torch.tensor([0.3, 0.9]))  # (0.6, 0.8) + (0, 1), / 2
+
+
+def test_dp_fedavg_noise_has_std_z_c_over_m() -> None:
+    m, z, c = 4, 1.5, 0.2
+    ups = [ClientUpdate(f"c{i}", {"w": torch.zeros(20_000)}, 1) for i in range(m)]
+    out = DPFedAvg(max_norm=c, noise_multiplier=z, seed=3).aggregate(
+        {"w": torch.zeros(20_000)}, ups
+    )
+    assert float(out["w"].std()) == pytest.approx(z * c / m, rel=0.03)
+
+
+def _synthetic(extra: dict[str, object]) -> ExperimentConfig:
+    raw: dict[str, object] = {
+        "name": "dp",
+        "dataset": {"name": "synthetic"},
+        "model": {"name": "logistic"},
+        "rounds": 5,
+        "local": {"steps": 4, "batch_size": 16, "lr": 0.1},
+        "device": "cpu",
+    }
+    raw.update(extra)
+    return ExperimentConfig.model_validate(raw)
+
+
+def test_sample_level_dp_run_records_calibrated_privacy() -> None:
+    dp = {"epsilon": 2.0, "max_grad_norm": 1.0, "batch_size": 16}
+    cfg = _synthetic({"local": {"steps": 4, "lr": 0.1, "dp": dp}})
+    privacy = run(cfg, 0)[0]["final"]["privacy"]
+    assert privacy["level"] == "sample"
+    assert privacy["server_trusted"] is False
+    clients = privacy["clients"]
+    for name, info in clients.items():
+        assert info["epsilon"] <= 2.0
+        assert info["epsilon"] == pytest.approx(2.0, rel=0.01)
+        assert info["steps"] == 20
+        assert info["delta"] == pytest.approx(1 / {"site0": 240, "site1": 120, "site2": 60}[name])
+    assert clients["site2"]["sample_rate"] > clients["site0"]["sample_rate"]
+
+
+def test_client_level_dp_run_records_calibrated_privacy() -> None:
+    agg = {"name": "dp_fedavg", "params": {"epsilon": 4.0, "max_norm": 0.5}}
+    privacy = run(_synthetic({"aggregator": agg}), 0)[0]["final"]["privacy"]
+    assert privacy["level"] == "client"
+    assert privacy["server_trusted"] is True
+    assert privacy["sample_rate"] == 1.0
+    assert privacy["epsilon"] <= 4.0
