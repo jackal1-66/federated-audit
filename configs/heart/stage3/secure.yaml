@@ -1,0 +1,15 @@
+# Stage 3: FedAvg with CKKS-encrypted and SecAgg-masked updates on the natural split, same
+# settings as configs/heart/stage1/methods-natural.yaml (plaintext reference: heart-s1--fedavg).
+name: heart-s3
+dataset: {name: heart}
+model: {name: logistic}
+rounds: 40
+local: {steps: 10, batch_size: 16, optimizer: sgd, lr: 0.01}
+eval_every: 1
+device: cpu
+cpu_threads: 1
+grid:
+  variants:
+    - {label: ckks, encryption: {scheme: ckks}}
+    - {label: ckks-n16384, encryption: {scheme: ckks, poly_modulus_degree: 16384}}
+    - {label: secagg, encryption: {scheme: secagg}}

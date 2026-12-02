@@ -1,0 +1,18 @@
+# Stage 3: robust aggregation is unavailable on ciphertexts. One sign-flipping client (x4) among
+# 6 (setup of configs/heart/stage1/robustness.yaml). Plaintext median for comparison is
+# heart-s1-robust--signflip-1--median.
+name: heart-s3-robust
+dataset: {name: heart, split: dirichlet, num_clients: 6, alpha: 1.0}
+model: {name: logistic}
+rounds: 40
+local: {steps: 10, batch_size: 16, optimizer: sgd, lr: 0.01}
+eval_every: 40
+device: cpu
+cpu_threads: 1
+grid:
+  variants_attack:
+    - {label: none}
+    - {label: signflip-1, attack: {kind: sign_flip, scale: 4.0, clients: [client0]}}
+  variants:
+    - {label: ckks, encryption: {scheme: ckks}}
+    - {label: ckks-clip, encryption: {scheme: ckks, client_clip: 0.1}}
