@@ -1,0 +1,13 @@
+# Stage 1: FedBN on Fed-ISIC2019 (BatchNorm parameters and statistics stay with each centre),
+# FLamby's FedAvg settings; compare with isic2019-fedavg.
+name: isic2019-fedbn
+dataset: {name: isic2019}
+model: {name: efficientnet}
+mode: federated
+aggregator: {name: fedavg}
+personalisation: batchnorm
+rounds: 9
+local: {steps: 100, batch_size: 64, lr: 0.0005, optimizer: adam}
+eval_every: 1
+device: cuda
+data_workers: 12

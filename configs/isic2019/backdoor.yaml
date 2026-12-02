@@ -1,0 +1,20 @@
+# Stage 1: backdoor. Centre vidir_modern stamps a trigger patch on half of its training images
+# and relabels them NV (benign nevus, class 1); scale 5 adds model replacement. Attack success
+# rate = share of triggered test images of other classes predicted NV. One seed.
+name: isic2019-backdoor
+dataset: {name: isic2019}
+model: {name: efficientnet}
+mode: federated
+rounds: 9
+local: {steps: 100, batch_size: 64, lr: 0.0005, optimizer: adam}
+seeds: [0]
+eval_every: 9
+device: cuda
+data_workers: 12
+grid:
+  variants_attack:
+    - {label: poison, attack: {kind: backdoor, clients: [vidir_modern], target: 1, fraction: 0.5}}
+    - {label: replace5, attack: {kind: backdoor, clients: [vidir_modern], target: 1, fraction: 0.5, scale: 5.0}}
+  variants:
+    - {label: fedavg}
+    - {label: median, aggregator: {name: median}}
