@@ -94,4 +94,27 @@ REPORTS: dict[str, Report] = {
             "heart-s1-drift--local.steps_{column}--{row}",
         ),
     ),
+    "heart_robustness": Report(
+        "Malicious clients: Fed-Heart-Disease pooled and split into 6 clients (Dirichlet alpha "
+        "1.0; attackers client0 with 85 and client1 with 52 of 486 training samples). Sign flip "
+        "sends -4x and scale sends 10x the honest update. Test AUC of the global model on the "
+        "pooled test set. Krum uses f = 1; its guarantee does not cover 2 attackers. Trimmed "
+        "(beta 0.34, 2 per side) equals the median for n = 6. "
+        f"{_BOOT}",
+        GridTable(
+            "auc",
+            "pooled",
+            [
+                "none",
+                "labelflip-1",
+                "labelflip-2",
+                "signflip-1",
+                "signflip-2",
+                "scale-1",
+                "scale-2",
+            ],
+            ["fedavg", "median", "trimmed-k1", "trimmed", "krum", "multikrum", "clip"],
+            "heart-s1-robust--{row}--{column}",
+        ),
+    ),
 }

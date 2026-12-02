@@ -21,6 +21,8 @@ grid:
   variants_agg:
     - {label: fedavg}
     - {label: median, aggregator: {name: median}}
+    - {label: trimmed-k1, aggregator: {name: trimmed_mean, params: {beta: 0.17}}}
+    # beta 0.34 trims 2 of 6 per side; for even n, trimming n/2 - 1 per side is the median.
     - {label: trimmed, aggregator: {name: trimmed_mean, params: {beta: 0.34}}}
     - {label: krum, aggregator: {name: krum, params: {f: 1}}}
     - {label: multikrum, aggregator: {name: krum, params: {f: 1, m: 3}}}
