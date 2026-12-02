@@ -154,4 +154,9 @@ REPORTS: dict[str, Report] = {
         "loosest epsilon and delta over sites. The overfitting MLP is a positive control.",
         MembershipTable([(label, f"heart-s2-mia--{label}") for label in MIA_VARIANTS]),
     ),
+    "heart_dp_mlp": Report(
+        "Utility of the overfitting MLP used as the membership positive control, without DP and "
+        f"with sample-level DP-SGD, natural split, test AUC per site. {_BOOT}",
+        SiteTable("auc", [(f"epsilon {e}", f"heart-s2-mlp--eps-{e}") for e in ("inf", "8", "1")]),
+    ),
 }

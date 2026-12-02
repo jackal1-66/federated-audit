@@ -1,0 +1,16 @@
+# Stage 2: utility of the overfitting MLP (the membership positive control) without DP and
+# with sample-level DP, on the natural split: the price of the privacy measured in
+# membership.yaml.
+name: heart-s2-mlp
+dataset: {name: heart}
+model: {name: mlp, hidden: 256}
+rounds: 40
+local: {steps: 50, batch_size: 16, optimizer: sgd, lr: 0.1}
+eval_every: 40
+device: cpu
+cpu_threads: 1
+grid:
+  variants:
+    - {label: eps-inf}
+    - {label: eps-8, local: {dp: {epsilon: 8.0, max_grad_norm: 2.0, batch_size: 16}}}
+    - {label: eps-1, local: {dp: {epsilon: 1.0, max_grad_norm: 2.0, batch_size: 16}}}
