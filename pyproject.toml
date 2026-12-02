@@ -1,6 +1,6 @@
 [project]
 name = "federated-audit"
-version = "0.1.0.dev0"
+version = "0.1.0"
 description = "Measure what federated-learning protections buy on multi-hospital medical data, and what they cost."
 readme = "README.md"
 license = "MIT"

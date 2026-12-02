@@ -412,7 +412,7 @@ sdist = { url = "https://files.pythonhosted.org/packages/2e/a0/dd40b50aebf002805
 
 [[package]]
 name = "federated-audit"
-version = "0.1.0.dev0"
+version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "matplotlib" },
