@@ -15,6 +15,8 @@ import torch
 from federated_audit import experiment, paths, records, registry
 from federated_audit.attacks import membership
 from federated_audit.config import ExperimentConfig
+from federated_audit.crypto import secure
+from federated_audit.fl.server import initial_state
 from federated_audit.seeding import derive_seed, seed_everything
 
 
@@ -31,11 +33,20 @@ def _train_one(
     data = registry.dataset(cfg.dataset, "site")
     split, member = membership.split_in_out(data, index, base)
     model_fn = registry.model_fn(cfg.model, split)
-    server, _, _, privacy = experiment.train_federated(
-        cfg, seed, split, model_fn, registry.loss(split), device, evaluate_rounds=False
-    )
+    criterion = registry.loss(split)
+    if cfg.encryption is not None:
+        clients, privacy = experiment.build_clients(
+            cfg, seed, list(split.sites), split, model_fn, criterion, device
+        )
+        initial = initial_state(model_fn, seed)
+        state, _, _ = secure.run(cfg.encryption, clients, initial, cfg.rounds, seed)
+    else:
+        server, _, _, privacy = experiment.train_federated(
+            cfg, seed, split, model_fn, criterion, device, evaluate_rounds=False
+        )
+        state = server.state
     model = model_fn().to(device)
-    model.load_state_dict({k: v.to(device) for k, v in server.state.items()})
+    model.load_state_dict({k: v.to(device) for k, v in state.items()})
     losses, phi = membership.sample_statistics(model, data, data.task, device)
     return losses, phi, member, privacy
 

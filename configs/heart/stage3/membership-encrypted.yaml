@@ -1,0 +1,15 @@
+# Stage 3: the decrypted aggregate still leaks. Membership inference (as in
+# configs/heart/stage2/membership.yaml) against the overfitting MLP trained with CKKS-encrypted
+# aggregation, without and with sample-level DP.
+name: heart-s3-mia
+dataset: {name: heart}
+model: {name: mlp, hidden: 256}
+rounds: 40
+local: {steps: 50, batch_size: 16, optimizer: sgd, lr: 0.1}
+seeds: [0]
+device: cpu
+cpu_threads: 1
+grid:
+  variants:
+    - {label: mlp-ckks, encryption: {scheme: ckks}}
+    - {label: mlp-ckks-sample-eps8, encryption: {scheme: ckks}, local: {dp: {epsilon: 8.0, max_grad_norm: 2.0, batch_size: 16}}}
