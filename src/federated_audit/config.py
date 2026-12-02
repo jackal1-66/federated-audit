@@ -1,7 +1,9 @@
 """Experiment configuration, validated when loaded."""
 
+import itertools
+import re
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -85,9 +87,64 @@ class ExperimentConfig(_Strict):
         return self
 
 
-def load(path: Path) -> ExperimentConfig:
+def _set(raw: dict[str, Any], dotted: str, value: object) -> None:
+    *parents, leaf = dotted.split(".")
+    node = raw
+    for key in parents:
+        node = node.setdefault(key, {})
+        if not isinstance(node, dict):
+            raise ValueError(f"grid key {dotted!r}: {key!r} is not a mapping")
+    node[leaf] = value
+
+
+def _merge(raw: dict[str, Any], overlay: dict[str, Any], prefix: str = "") -> None:
+    for key, value in overlay.items():
+        if isinstance(value, dict):
+            _merge(raw, value, f"{prefix}{key}.")
+        else:
+            _set(raw, f"{prefix}{key}", value)
+
+
+def _slug(value: object) -> str:
+    return re.sub(r"[^a-z0-9_.-]", "-", str(value).lower())
+
+
+def expand(raw: dict[str, Any]) -> list[ExperimentConfig]:
+    """Expand an optional ``grid`` into one validated config per combination.
+
+    Grid keys are dotted paths with lists of values, plus the reserved key ``variants``: a
+    list of overlays, each with a ``label``, deep-merged into the config (for methods that
+    change several settings at once). Variants are named ``<name>--<part>--...`` where a part
+    is ``<key>_<value>`` or a variant's label, so every run record maps back to one
+    combination.
+    """
+    raw = dict(raw)
+    grid = raw.pop("grid", None)
+    if grid is None:
+        return [ExperimentConfig.model_validate(raw)]
+    if not isinstance(grid, dict) or not all(isinstance(v, list) and v for v in grid.values()):
+        raise ValueError("grid must map dotted keys to non-empty lists")
+    configs = []
+    for values in itertools.product(*grid.values()):
+        variant = yaml.safe_load(yaml.safe_dump(raw))  # deep copy of plain data
+        parts = []
+        for key, value in zip(grid, values, strict=True):
+            if key == "variants":
+                overlay = dict(value)
+                parts.append(_slug(overlay.pop("label")))
+                _merge(variant, overlay)
+            else:
+                _set(variant, key, value)
+                parts.append(f"{key}_{_slug(value)}")
+        variant["name"] = "--".join([raw["name"], *parts])
+        configs.append(ExperimentConfig.model_validate(variant))
+    return configs
+
+
+def load(path: Path) -> list[ExperimentConfig]:
+    """Load a config file; a ``grid`` key expands it into several configs."""
     with path.open() as f:
         raw = yaml.safe_load(f)
     if not isinstance(raw, dict):
         raise ValueError(f"{path}: expected a mapping at the top level")
-    return ExperimentConfig.model_validate(raw)
+    return expand(raw)

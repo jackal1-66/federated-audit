@@ -1,28 +1,87 @@
-"""Command-line entry point: ``federated-audit run <config>``."""
+"""Command-line entry point.
+
+federated-audit prepare {heart,isic2019}   download and preprocess a dataset
+federated-audit run <config> [--jobs N]    run every variant and seed, save run records
+federated-audit tune <config> --metric M   run a validation-only grid and rank it
+federated-audit report                     regenerate tables from saved run records
+"""
 
 import argparse
 import sys
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
+from typing import Any
+
+import numpy as np
 
 from federated_audit import paths
 
 
-def _run(args: argparse.Namespace) -> int:
-    from federated_audit import config, experiment, records
+def _run_one(raw: dict[str, Any], seed: int) -> str:
+    from federated_audit import experiment, records
+    from federated_audit.config import ExperimentConfig
 
-    cfg = config.load(args.config)
-    seeds = args.seed or cfg.seeds
-    for seed in seeds:
-        out = records.run_dir(cfg.name, seed)
-        if (out / "record.json").exists() and not args.force:
-            print(f"{out} exists; skipping (use --force to rerun)")
-            continue
-        record, preds = experiment.run(cfg, seed)
-        record["provenance"] = records.provenance()
-        records.save(cfg.name, seed, record, preds)
-        pooled = record["final"]["pooled"]
-        summary = ", ".join(f"{k}={v:.4f}" for k, v in pooled.items())
-        print(f"{cfg.name} seed={seed}: pooled {summary} ({record['wall_seconds']:.1f}s)")
+    cfg = ExperimentConfig.model_validate(raw)
+    record, preds = experiment.run(cfg, seed)
+    record["provenance"] = records.provenance()
+    records.save(cfg.name, seed, record, preds)
+    summary = ", ".join(f"{k}={v:.4f}" for k, v in record["final"]["site_macro"].items())
+    return f"{cfg.name} seed={seed}: site-macro {summary} ({record['wall_seconds']:.1f}s)"
+
+
+def _run_configs(path: Path, seeds: list[int] | None, force: bool, jobs: int) -> list[Any]:
+    from federated_audit import config, records
+
+    configs = config.load(path)
+    tasks = []
+    for cfg in configs:
+        for seed in seeds or cfg.seeds:
+            if (records.run_dir(cfg.name, seed) / "record.json").exists() and not force:
+                print(f"{cfg.name} seed={seed}: record exists, skipped (use --force to rerun)")
+                continue
+            tasks.append((cfg.model_dump(mode="json"), seed))
+    if jobs == 1:
+        for raw, seed in tasks:
+            print(_run_one(raw, seed), flush=True)
+    else:
+        with ProcessPoolExecutor(jobs) as pool:
+            for line in pool.map(_run_one, *zip(*tasks, strict=True)) if tasks else []:
+                print(line, flush=True)
+    return configs
+
+
+def _run(args: argparse.Namespace) -> int:
+    _run_configs(args.config, args.seed, args.force, args.jobs)
+    return 0
+
+
+def _tune(args: argparse.Namespace) -> int:
+    from federated_audit import config, records
+    from federated_audit.report.tables import seeds_of
+
+    configs = config.load(args.config)
+    if any(c.validation_fraction is None for c in configs):
+        print("tune: every variant must set validation_fraction (test data is never used)")
+        return 2
+    _run_configs(args.config, None, args.force, args.jobs)
+    rows = []
+    for cfg in configs:
+        values = [
+            records.load(cfg.name, s)[0]["final"]["site_macro"][args.metric]
+            for s in seeds_of(cfg.name)
+        ]
+        rows.append((float(np.mean(values)), float(np.std(values)), cfg.name))
+    rows.sort(reverse=True)
+    lines = [
+        f"Validation site-macro {args.metric} (mean and std over seeds), best first.\n",
+        "| variant | mean | std |",
+        "|---|---|---|",
+        *[f"| {name} | {mean:.4f} | {std:.4f} |" for mean, std, name in rows],
+    ]
+    args.out.mkdir(parents=True, exist_ok=True)
+    out = args.out / f"tuning_{args.config.stem}.md"
+    out.write_text("\n".join(lines) + "\n")
+    print(f"best: {rows[0][2]} ({rows[0][0]:.4f}); table in {out}")
     return 0
 
 
@@ -60,15 +119,27 @@ def _report(args: argparse.Namespace) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="federated-audit")
     sub = parser.add_subparsers(dest="command", required=True)
-    run = sub.add_parser("run", help="run an experiment config and save run records")
+
+    run = sub.add_parser("run", help="run a config (all grid variants and seeds)")
     run.add_argument("config", type=Path)
     run.add_argument("--seed", type=int, action="append", help="override the config's seeds")
     run.add_argument("--force", action="store_true", help="overwrite existing records")
+    run.add_argument("--jobs", type=int, default=1, help="runs executed in parallel")
     run.set_defaults(func=_run)
+
+    tune = sub.add_parser("tune", help="run a validation-only grid and rank its variants")
+    tune.add_argument("config", type=Path)
+    tune.add_argument("--metric", default="auc")
+    tune.add_argument("--force", action="store_true")
+    tune.add_argument("--jobs", type=int, default=1)
+    tune.add_argument("--out", type=Path, default=Path("results"))
+    tune.set_defaults(func=_tune)
+
     prep = sub.add_parser("prepare", help="download and preprocess a dataset")
     prep.add_argument("dataset", choices=["heart", "isic2019"])
     prep.add_argument("--workers", type=int, default=16)
     prep.set_defaults(func=_prepare)
+
     rep = sub.add_parser("report", help="regenerate tables from saved run records")
     rep.add_argument("--out", type=Path, default=Path("results"))
     rep.add_argument("--resamples", type=int, default=1000)
