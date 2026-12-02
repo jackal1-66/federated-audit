@@ -1,0 +1,23 @@
+# Stage 1: every method on Dirichlet(alpha) label-skew splits of the pooled data
+# into 4 clients. Hyper-parameters as on the natural split (not re-tuned per alpha).
+name: heart-s1-dir
+dataset: {name: heart, split: dirichlet, num_clients: 4}
+model: {name: logistic}
+rounds: 40
+local: {steps: 10, batch_size: 16, optimizer: sgd, lr: 0.01}
+eval_every: 1
+device: cpu
+cpu_threads: 1
+grid:
+  dataset.alpha: [0.1, 0.3, 1.0, 10.0, 100.0]
+  variants:
+    - {label: fedavg}
+    - {label: fedprox, local: {proximal_mu: 0.1}}
+    - {label: scaffold, aggregator: {name: scaffold, params: {option: 2}}}
+    - {label: fedadam, aggregator: {name: fedopt, params: {variant: adam, lr: 0.01}}}
+    - {label: fedyogi, aggregator: {name: fedopt, params: {variant: yogi, lr: 0.01}}}
+    - {label: fedadagrad, aggregator: {name: fedopt, params: {variant: adagrad, lr: 0.1}}}
+    - {label: median, aggregator: {name: median}}
+    - {label: trimmed, aggregator: {name: trimmed_mean, params: {beta: 0.25}}}
+    - {label: krum, aggregator: {name: krum, params: {f: 0}}}
+    - {label: clip, aggregator: {name: norm_clip, params: {max_norm: 0.1}}}

@@ -1,0 +1,32 @@
+# Stage 1, step 2: each method's own hyper-parameter, local SGD lr 0.01, validation only.
+name: heart-s1-tune
+dataset: {name: heart}
+model: {name: logistic}
+rounds: 40
+local: {steps: 10, batch_size: 16, optimizer: sgd, lr: 0.01}
+validation_fraction: 0.2
+eval_every: 40
+device: cpu
+cpu_threads: 1
+grid:
+  variants:
+    - {label: fedprox-mu0.001, local: {proximal_mu: 0.001}}
+    - {label: fedprox-mu0.01, local: {proximal_mu: 0.01}}
+    - {label: fedprox-mu0.1, local: {proximal_mu: 0.1}}
+    - {label: fedprox-mu1, local: {proximal_mu: 1.0}}
+    - {label: fedadam-lr0.003, aggregator: {name: fedopt, params: {variant: adam, lr: 0.003}}}
+    - {label: fedadam-lr0.01, aggregator: {name: fedopt, params: {variant: adam, lr: 0.01}}}
+    - {label: fedadam-lr0.03, aggregator: {name: fedopt, params: {variant: adam, lr: 0.03}}}
+    - {label: fedadam-lr0.1, aggregator: {name: fedopt, params: {variant: adam, lr: 0.1}}}
+    - {label: fedyogi-lr0.003, aggregator: {name: fedopt, params: {variant: yogi, lr: 0.003}}}
+    - {label: fedyogi-lr0.01, aggregator: {name: fedopt, params: {variant: yogi, lr: 0.01}}}
+    - {label: fedyogi-lr0.03, aggregator: {name: fedopt, params: {variant: yogi, lr: 0.03}}}
+    - {label: fedyogi-lr0.1, aggregator: {name: fedopt, params: {variant: yogi, lr: 0.1}}}
+    - {label: fedadagrad-lr0.003, aggregator: {name: fedopt, params: {variant: adagrad, lr: 0.003}}}
+    - {label: fedadagrad-lr0.01, aggregator: {name: fedopt, params: {variant: adagrad, lr: 0.01}}}
+    - {label: fedadagrad-lr0.03, aggregator: {name: fedopt, params: {variant: adagrad, lr: 0.03}}}
+    - {label: fedadagrad-lr0.1, aggregator: {name: fedopt, params: {variant: adagrad, lr: 0.1}}}
+    - {label: clip-c0.03, aggregator: {name: norm_clip, params: {max_norm: 0.03}}}
+    - {label: clip-c0.1, aggregator: {name: norm_clip, params: {max_norm: 0.1}}}
+    - {label: clip-c0.3, aggregator: {name: norm_clip, params: {max_norm: 0.3}}}
+    - {label: clip-c1, aggregator: {name: norm_clip, params: {max_norm: 1.0}}}

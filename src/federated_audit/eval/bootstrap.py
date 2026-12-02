@@ -49,6 +49,9 @@ def site_intervals(
     """
     sites = list(preds_per_seed[0])
     labels = {s: preds_per_seed[0][s][1] for s in sites}
+    for p in preds_per_seed[1:]:
+        if list(p) != sites or any(not np.array_equal(p[s][1], labels[s]) for s in sites):
+            raise ValueError("predictions of different seeds cover different test samples")
 
     def evaluate(idx: dict[str, np.ndarray]) -> dict[str, float]:
         out: dict[str, float] = {}

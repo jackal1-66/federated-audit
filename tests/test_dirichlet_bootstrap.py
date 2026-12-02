@@ -71,3 +71,12 @@ def test_bootstrap_interval_contains_point_and_shrinks_with_n() -> None:
 def test_bootstrap_of_perfect_classifier_is_degenerate() -> None:
     labels = np.array([0, 1] * 50)
     assert interval(_accuracy, [labels.astype(float)], labels) == pytest.approx((1.0, 1.0, 1.0))
+
+
+def test_site_intervals_refuse_misaligned_seeds() -> None:
+    from federated_audit.eval.bootstrap import site_intervals
+
+    a = {"s": (np.array([0.2, 0.8]), np.array([0, 1]))}
+    b = {"s": (np.array([0.2, 0.8, 0.5]), np.array([0, 1, 1]))}
+    with pytest.raises(ValueError, match="different test samples"):
+        site_intervals(_accuracy, [a, b])

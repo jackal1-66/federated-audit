@@ -18,6 +18,7 @@ class DatasetConfig(_Strict):
     split: Literal["natural", "dirichlet"] = "natural"
     alpha: float | None = Field(default=None, gt=0)
     num_clients: int | None = Field(default=None, ge=2)
+    split_seed: int = 0  # fixes a synthetic partition across run seeds
 
     @model_validator(mode="after")
     def _dirichlet_needs_params(self) -> "DatasetConfig":

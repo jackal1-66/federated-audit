@@ -1,4 +1,4 @@
-auc on the test split; mean over seeds with a 95% bootstrap interval (resampling within each site, 1000 replicates).
+Fed-Heart-Disease, test AUC (FLamby settings: logistic regression, Adam). Mean over seeds, 95% bootstrap interval (resampling test samples within each site).
 
 | | cleveland | hungarian | switzerland | va | site-macro | pooled | seeds |
 |---|---|---|---|---|---|---|---|

@@ -45,7 +45,7 @@ def _local_config(cfg: ExperimentConfig, rounds: int = 1) -> LocalConfig:
 
 def _prepare(cfg: ExperimentConfig, seed: int) -> FederatedDataset:
     normalisation: registry.Normalisation = "pooled" if cfg.mode == "centralised" else "site"
-    data = registry.dataset(cfg.dataset, seed, normalisation)
+    data = registry.dataset(cfg.dataset, normalisation)
     if cfg.validation_fraction is not None:
         sites = tuple(split_validation(s, cfg.validation_fraction, seed)[1] for s in data.sites)
         data = FederatedDataset(data.name, sites, data.task, data.num_classes)

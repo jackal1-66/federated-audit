@@ -1,0 +1,13 @@
+# Stage 1, step 1: local SGD learning rate for FedAvg, on validation data only.
+name: heart-s1-tune-lr
+dataset: {name: heart}
+model: {name: logistic}
+aggregator: {name: fedavg}
+rounds: 40
+local: {steps: 10, batch_size: 16, optimizer: sgd}
+validation_fraction: 0.2
+eval_every: 40
+device: cpu
+cpu_threads: 1
+grid:
+  local.lr: [0.3, 0.1, 0.03, 0.01, 0.003]

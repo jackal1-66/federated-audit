@@ -1,6 +1,14 @@
-"""Markdown tables computed from saved run records."""
+"""Markdown tables computed from saved run records.
+
+Three kinds of table:
+
+- ``SiteTable``: one row per run; per-site, site-macro and pooled metric with intervals.
+- ``GridTable``: rows x columns of runs, one metric per cell (e.g. methods x alpha).
+- ``EfficiencyTable``: rounds and bytes until a run's site-macro metric reaches a target.
+"""
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 
 import numpy as np
 from scipy.stats import rankdata
@@ -33,10 +41,15 @@ def _balanced_accuracy(scores: np.ndarray, labels: np.ndarray) -> float:
     return float(balanced_accuracy_score(labels, scores.argmax(1)))
 
 
+def _brier(scores: np.ndarray, labels: np.ndarray) -> float:
+    return float(np.mean((scores - labels) ** 2))
+
+
 METRICS: dict[str, Metric] = {
     "auc": auc,
     "accuracy": _accuracy,
     "balanced_accuracy": _balanced_accuracy,
+    "brier": _brier,
 }
 
 
@@ -47,34 +60,121 @@ def seeds_of(name: str) -> list[int]:
     )
 
 
+def _require(name: str) -> list[int]:
+    seeds = seeds_of(name)
+    if not seeds:
+        raise FileNotFoundError(f"no run records for {name}")
+    return seeds
+
+
 def _cell(value: tuple[float, float, float]) -> str:
     point, low, high = value
     return f"{point:.3f} [{low:.2f}, {high:.2f}]"
 
 
-def site_table(
-    runs: Sequence[tuple[str, str]],
-    metric: str,
-    num_resamples: int = 1000,
-) -> str:
-    """One row per (label, run name): per-site, site-macro and pooled ``metric``."""
-    fn = METRICS[metric]
-    header: list[str] | None = None
-    lines = []
-    for row_label, name in runs:
-        seeds = seeds_of(name)
-        if not seeds:
-            raise FileNotFoundError(f"no run records for {name}")
-        preds = [records.load(name, s)[1] for s in seeds]
-        result = site_intervals(fn, preds, num_resamples=num_resamples)
-        sites = list(preds[0])
-        if header is None:
-            header = sites
-            lines.append("| | " + " | ".join([*sites, "site-macro", "pooled"]) + " | seeds |")
-            lines.append("|---" * (len(sites) + 4) + "|")
-        cells = [_cell(result[s]) for s in header] + [
-            _cell(result["site_macro"]),
-            _cell(result["pooled"]),
+def _intervals(name: str, metric: str, resamples: int) -> dict[str, tuple[float, float, float]]:
+    preds = [records.load(name, s)[1] for s in _require(name)]
+    return site_intervals(METRICS[metric], preds, num_resamples=resamples)
+
+
+@dataclass(frozen=True)
+class SiteTable:
+    metric: str
+    rows: Sequence[tuple[str, str]]  # (label, run name)
+
+    def runs(self) -> list[str]:
+        return [name for _, name in self.rows]
+
+    def render(self, resamples: int) -> str:
+        lines: list[str] = []
+        sites: list[str] = []
+        for label, name in self.rows:
+            result = _intervals(name, self.metric, resamples)
+            if not sites:
+                sites = [k for k in result if k not in ("site_macro", "pooled")]
+                lines += [
+                    "| | " + " | ".join([*sites, "site-macro", "pooled"]) + " | seeds |",
+                    "|---" * (len(sites) + 4) + "|",
+                ]
+            cells = [_cell(result[k]) for k in [*sites, "site_macro", "pooled"]]
+            lines.append(f"| {label} | " + " | ".join(cells) + f" | {len(_require(name))} |")
+        return "\n".join(lines) + "\n"
+
+
+@dataclass(frozen=True)
+class GridTable:
+    metric: str
+    aggregate: str  # "pooled" or "site_macro"
+    rows: Sequence[str]
+    columns: Sequence[str]
+    pattern: str  # run name with {row} and {column} placeholders
+
+    def runs(self) -> list[str]:
+        return [self.pattern.format(row=r, column=c) for r in self.rows for c in self.columns]
+
+    def render(self, resamples: int) -> str:
+        lines = [
+            "| | " + " | ".join(self.columns) + " |",
+            "|---" * (len(self.columns) + 1) + "|",
         ]
-        lines.append(f"| {row_label} | " + " | ".join(cells) + f" | {len(seeds)} |")
-    return "\n".join(lines) + "\n"
+        for r in self.rows:
+            cells = [
+                _cell(
+                    _intervals(self.pattern.format(row=r, column=c), self.metric, resamples)[
+                        self.aggregate
+                    ]
+                )
+                for c in self.columns
+            ]
+            lines.append(f"| {r} | " + " | ".join(cells) + " |")
+        return "\n".join(lines) + "\n"
+
+
+@dataclass(frozen=True)
+class EfficiencyTable:
+    metric: str
+    target: float
+    rows: Sequence[tuple[str, str]]
+
+    def runs(self) -> list[str]:
+        return [name for _, name in self.rows]
+
+    def render(self, resamples: int) -> str:
+        del resamples
+        lines = [
+            f"| | rounds to {self.metric} >= {self.target} | bytes to target | "
+            "upload per round per client | download per round per client |",
+            "|---|---|---|---|---|",
+        ]
+        for label, name in self.rows:
+            rounds, volume = [], []
+            for seed in _require(name):
+                log = records.load(name, seed)[0]["rounds"]
+                total = 0
+                reached = None
+                for entry in log:
+                    total += entry["bytes_up"] + entry["bytes_down"]
+                    value = entry.get("metrics", {}).get("site_macro", {}).get(self.metric)
+                    if value is not None and value >= self.target:
+                        reached = entry["round"] + 1
+                        break
+                if reached is not None:
+                    rounds.append(reached)
+                    volume.append(total)
+            first = records.load(name, _require(name)[0])[0]["rounds"][0]
+            clients = len(first["clients"])
+            n_seeds = len(_require(name))
+            reach = (
+                f"{np.mean(rounds):.1f} ({len(rounds)}/{n_seeds} seeds)"
+                if rounds
+                else "not reached"
+            )
+            vol = f"{np.mean(volume) / 1e3:.1f} kB" if volume else "-"
+            lines.append(
+                f"| {label} | {reach} | {vol} | {first['bytes_up'] / clients:.0f} B | "
+                f"{first['bytes_down'] / clients:.0f} B |"
+            )
+        return "\n".join(lines) + "\n"
+
+
+Table = SiteTable | GridTable | EfficiencyTable

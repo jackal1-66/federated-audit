@@ -1,7 +1,9 @@
 """Prediction and metrics.
 
-Binary tasks: accuracy at threshold 0.5 and ROC AUC. Multi-class tasks: accuracy and
-balanced accuracy (mean per-class recall), the metric FLamby uses for Fed-ISIC2019.
+Binary tasks: accuracy at threshold 0.5, ROC AUC (ranking only) and the Brier score (mean
+squared error of the predicted probability, sensitive to calibration). Multi-class tasks:
+accuracy and balanced accuracy (mean per-class recall), the metric FLamby uses for
+Fed-ISIC2019.
 """
 
 import warnings
@@ -40,7 +42,8 @@ def compute(task: Task, scores: np.ndarray, labels: np.ndarray) -> dict[str, flo
     if task == "binary":
         acc = float(((scores > 0.5).astype(np.int64) == labels).mean())
         auc = float(roc_auc_score(labels, scores)) if len(np.unique(labels)) > 1 else np.nan
-        return {"accuracy": acc, "auc": auc}
+        brier = float(np.mean((scores - labels) ** 2))
+        return {"accuracy": acc, "auc": auc, "brier": brier}
     pred = scores.argmax(axis=1)
     with warnings.catch_warnings():
         # Small sites lack some classes; balanced accuracy then averages over those present.

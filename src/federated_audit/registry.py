@@ -41,14 +41,14 @@ _AGGREGATORS: dict[str, Callable[..., Aggregator]] = {
 }
 
 
-def dataset(cfg: DatasetConfig, seed: int, normalisation: Normalisation) -> FederatedDataset:
+def dataset(cfg: DatasetConfig, normalisation: Normalisation) -> FederatedDataset:
     if cfg.name not in _DATASETS:
         raise KeyError(f"unknown dataset {cfg.name!r}; known: {sorted(_DATASETS)}")
     data = _DATASETS[cfg.name](normalisation)
     if cfg.split == "dirichlet":
         if cfg.alpha is None or cfg.num_clients is None:
             raise ValueError("dirichlet split needs alpha and num_clients")
-        data = dirichlet.split(data, cfg.num_clients, cfg.alpha, seed)
+        data = dirichlet.split(data, cfg.num_clients, cfg.alpha, cfg.split_seed)
     return data
 
 

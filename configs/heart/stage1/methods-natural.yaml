@@ -1,0 +1,23 @@
+# Stage 1: every method on the natural hospital split, test data, 3 seeds.
+# Local SGD lr 0.01 and each method's parameter were chosen on validation data
+# (configs/heart/stage1/tune-*.yaml); ties were broken towards the strongest setting.
+name: heart-s1
+dataset: {name: heart}
+model: {name: logistic}
+rounds: 40
+local: {steps: 10, batch_size: 16, optimizer: sgd, lr: 0.01}
+eval_every: 1
+device: cpu
+cpu_threads: 1
+grid:
+  variants:
+    - {label: fedavg}
+    - {label: fedprox, local: {proximal_mu: 0.1}}
+    - {label: scaffold, aggregator: {name: scaffold, params: {option: 2}}}
+    - {label: fedadam, aggregator: {name: fedopt, params: {variant: adam, lr: 0.01}}}
+    - {label: fedyogi, aggregator: {name: fedopt, params: {variant: yogi, lr: 0.01}}}
+    - {label: fedadagrad, aggregator: {name: fedopt, params: {variant: adagrad, lr: 0.1}}}
+    - {label: median, aggregator: {name: median}}
+    - {label: trimmed, aggregator: {name: trimmed_mean, params: {beta: 0.25}}}
+    - {label: krum, aggregator: {name: krum, params: {f: 0}}}
+    - {label: clip, aggregator: {name: norm_clip, params: {max_norm: 0.1}}}

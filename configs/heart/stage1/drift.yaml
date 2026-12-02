@@ -1,0 +1,17 @@
+# Stage 1: client-drift stress test (mechanism check, not a tuned comparison).
+# Extreme label skew (alpha 0.1), local SGD lr 0.1, growing number of local steps K.
+name: heart-s1-drift
+dataset: {name: heart, split: dirichlet, num_clients: 4, alpha: 0.1}
+model: {name: logistic}
+rounds: 40
+local: {batch_size: 16, optimizer: sgd, lr: 0.1}
+eval_every: 1
+device: cpu
+cpu_threads: 1
+grid:
+  local.steps: [1, 10, 50, 200]
+  variants:
+    - {label: fedavg}
+    - {label: fedprox, local: {proximal_mu: 0.1}}
+    - {label: fedprox-mu1, local: {proximal_mu: 1.0}}
+    - {label: scaffold, aggregator: {name: scaffold, params: {option: 2}}}
