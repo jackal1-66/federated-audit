@@ -1,0 +1,19 @@
+# Stage 2: client-level DP-FedAvg, epsilon in {inf, 8, 4, 2, 1}, delta = 1e-5 (1/n with
+# n = 4 hospitals would allow releasing a whole hospital with probability 1/4), all 4 clients
+# every round (q = 1, no amplification). Clip 0.03 chosen on validation at epsilon 8.
+# The server must be trusted to add the noise.
+name: heart-s2-client
+dataset: {name: heart}
+model: {name: logistic}
+rounds: 40
+local: {steps: 10, batch_size: 16, optimizer: sgd, lr: 0.01}
+eval_every: 40
+device: cpu
+cpu_threads: 1
+grid:
+  variants:
+    - {label: eps-inf}
+    - {label: eps-8, aggregator: {name: dp_fedavg, params: {epsilon: 8.0, max_norm: 0.03}}}
+    - {label: eps-4, aggregator: {name: dp_fedavg, params: {epsilon: 4.0, max_norm: 0.03}}}
+    - {label: eps-2, aggregator: {name: dp_fedavg, params: {epsilon: 2.0, max_norm: 0.03}}}
+    - {label: eps-1, aggregator: {name: dp_fedavg, params: {epsilon: 1.0, max_norm: 0.03}}}

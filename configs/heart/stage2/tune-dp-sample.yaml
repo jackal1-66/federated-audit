@@ -1,0 +1,14 @@
+# Stage 2: learning rate and clip norm for sample-level DP-SGD, tuned at epsilon 4 on
+# validation data only (delta = 1/n per site).
+name: heart-s2-tune-sample
+dataset: {name: heart}
+model: {name: logistic}
+rounds: 40
+local: {steps: 10, optimizer: sgd, dp: {epsilon: 4.0, max_grad_norm: 1.0, batch_size: 16}}
+validation_fraction: 0.2
+eval_every: 40
+device: cpu
+cpu_threads: 1
+grid:
+  local.lr: [0.003, 0.01, 0.03, 0.1, 0.3]
+  local.dp.max_grad_norm: [0.1, 0.5, 1.0, 2.0]

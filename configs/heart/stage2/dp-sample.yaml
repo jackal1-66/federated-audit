@@ -1,0 +1,18 @@
+# Stage 2: sample-level DP-SGD on every client, epsilon in {inf, 8, 4, 2, 1}, delta = 1/n per
+# site, over all 400 local steps (40 rounds x 10). lr 0.01 and clip 2.0 chosen on validation
+# at epsilon 4 (results/tuning_tune-dp-sample.md). The server need not be trusted.
+name: heart-s2-sample
+dataset: {name: heart}
+model: {name: logistic}
+rounds: 40
+local: {steps: 10, batch_size: 16, optimizer: sgd, lr: 0.01}
+eval_every: 40
+device: cpu
+cpu_threads: 1
+grid:
+  variants:
+    - {label: eps-inf}
+    - {label: eps-8, local: {dp: {epsilon: 8.0, max_grad_norm: 2.0, batch_size: 16}}}
+    - {label: eps-4, local: {dp: {epsilon: 4.0, max_grad_norm: 2.0, batch_size: 16}}}
+    - {label: eps-2, local: {dp: {epsilon: 2.0, max_grad_norm: 2.0, batch_size: 16}}}
+    - {label: eps-1, local: {dp: {epsilon: 1.0, max_grad_norm: 2.0, batch_size: 16}}}

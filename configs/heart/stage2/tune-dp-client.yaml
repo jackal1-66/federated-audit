@@ -1,0 +1,13 @@
+# Stage 2: clip norm for client-level DP-FedAvg, tuned at epsilon 8 on validation data.
+name: heart-s2-tune-client
+dataset: {name: heart}
+model: {name: logistic}
+aggregator: {name: dp_fedavg, params: {epsilon: 8.0, max_norm: 0.1}}
+rounds: 40
+local: {steps: 10, batch_size: 16, optimizer: sgd, lr: 0.01}
+validation_fraction: 0.2
+eval_every: 40
+device: cpu
+cpu_threads: 1
+grid:
+  aggregator.params.max_norm: [0.003, 0.01, 0.03, 0.1, 0.3]
