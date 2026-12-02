@@ -19,20 +19,23 @@ class LoRALinear(nn.Module):
         self.scale = alpha / rank
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        return self.base(x) + self.scale * self.up(self.down(x))
+        out: torch.Tensor = self.base(x) + self.scale * self.up(self.down(x))
+        return out
 
 
 class LoRAPointwise(nn.Module):
     def __init__(self, base: nn.Conv2d, rank: int, alpha: float) -> None:
         super().__init__()
         self.base = base
-        self.down = nn.Conv2d(base.in_channels, rank, 1, stride=base.stride, bias=False)
+        stride = (base.stride[0], base.stride[1])
+        self.down = nn.Conv2d(base.in_channels, rank, 1, stride=stride, bias=False)
         self.up = nn.Conv2d(rank, base.out_channels, 1, bias=False)
         nn.init.zeros_(self.up.weight)
         self.scale = alpha / rank
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        return self.base(x) + self.scale * self.up(self.down(x))
+        out: torch.Tensor = self.base(x) + self.scale * self.up(self.down(x))
+        return out
 
 
 def apply_lora(model: nn.Module, rank: int = 4, alpha: float = 8.0) -> nn.Module:

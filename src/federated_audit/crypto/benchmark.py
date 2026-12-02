@@ -35,7 +35,10 @@ def model_vectors() -> dict[str, int]:
     count: Callable[[nn.Module], int] = lambda m: sum(  # noqa: E731
         v.numel() for v in m.state_dict().values() if v.is_floating_point()
     )
-    head = effnet.classifier[1]
+    heads = [m for m in effnet.modules() if isinstance(m, nn.Linear)]
+    if len(heads) != 1:
+        raise ValueError("expected EfficientNet to have exactly one Linear layer (its head)")
+    head = heads[0]
     return {
         "mlp (heart)": count(mlp),
         "small cnn (64 px)": count(cnn),
@@ -119,8 +122,9 @@ def bench_paillier(length: int, clients: int, workers: int) -> dict[str, Any]:
 
 def run(clients: int = 6, paillier_workers: int = 16) -> list[dict[str, Any]]:
     torch.manual_seed(0)
-    rows = []
-    for model, length in model_vectors().items():
+    rows: list[dict[str, Any]] = []
+    vectors = model_vectors()
+    for model, length in vectors.items():
         plain = len(encode(Message("update", 0, "c", tensors={"w": torch.zeros(length)})))
         rows.append({"model": model, "values": length, "scheme": "plaintext", "bytes": plain})
         rows.append(
@@ -135,7 +139,7 @@ def run(clients: int = 6, paillier_workers: int = 16) -> list[dict[str, Any]]:
                     **bench_ckks(length, n, clients),
                 }
             )
-    mlp = next(r["values"] for r in rows if r["model"] == "mlp (heart)")
+    mlp = vectors["mlp (heart)"]
     rows.append(
         {
             "model": "mlp (heart)",
