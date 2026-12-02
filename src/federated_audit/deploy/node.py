@@ -33,7 +33,8 @@ def serve(
     aggregator = registry.aggregator(cfg.aggregator)
     state = initial_state(model_fn, seed)
     aggregator.setup(state, [n for n, _ in model_fn().named_parameters()], len(sites))
-    node.subscribe("fa/up/+/update")
+    node.subscribe("fa/up/+/#")
+    _wait_until_ready(node, sites, timeout)
     log: list[dict[str, Any]] = []
     for r in range(cfg.rounds):
         started = time.perf_counter()
@@ -70,6 +71,19 @@ def serve(
     return state, log
 
 
+def _wait_until_ready(node: MqttNode, sites: list[str], timeout: float) -> None:
+    """Messages to a topic without a subscriber are lost, so wait until every client has
+    subscribed and said so on its own upload topic."""
+    ready: set[str] = set()
+    while ready != set(sites):
+        topic, data = node.receive(timeout)
+        site = topic.split("/")[2]
+        msg = decode(data)
+        if topic != f"fa/up/{site}/ready" or msg.kind != "ready" or msg.sender != site:
+            raise MessageError(f"expected a ready message, got {msg.kind} on {topic}")
+        ready.add(site)
+
+
 def join(cfg: ExperimentConfig, site: str, node: MqttNode, seed: int, timeout: float) -> int:
     """Train as ``site`` until the server says stop; return the number of rounds served."""
     seed_everything(seed)
@@ -83,6 +97,7 @@ def join(cfg: ExperimentConfig, site: str, node: MqttNode, seed: int, timeout: f
     )
     client = clients[0]
     node.subscribe(f"fa/down/{site}/#")
+    node.publish(f"fa/up/{site}/ready", encode(Message("ready", 0, site)))
     rounds = 0
     while True:
         _, data_bytes = node.receive(timeout)

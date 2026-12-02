@@ -1,0 +1,99 @@
+# Federated training across separate containers on one host, over MQTT with mutual TLS.
+#
+#   export FA_HOME=$FEDERATED_AUDIT_HOME RUN_UID=$(id -u) RUN_GID=$(id -g)
+#   deploy/pki.sh init && for n in broker server cleveland hungarian switzerland va; do deploy/pki.sh issue $n; done
+#   docker compose -f deploy/docker-compose.yml up --build --abort-on-container-exit server
+#
+# No container publishes a port: clients and server connect outbound to the broker only.
+# Each container mounts only the CA certificate, its own key and certificate, and its own data.
+# NETEM_* set the delay and bandwidth emulated on each container's interface (tc netem).
+
+x-env: &env
+  RUN_UID: ${RUN_UID:?}
+  RUN_GID: ${RUN_GID:?}
+
+x-node: &node
+  build:
+    context: ..
+    dockerfile: deploy/Dockerfile
+  image: federated-audit:0.1.0
+  cap_add: [NET_ADMIN]
+  networks: [fl]
+  depends_on: [broker]
+
+services:
+  broker:
+    image: eclipse-mosquitto:2
+    user: "${RUN_UID:?}:${RUN_GID:?}"
+    networks: [fl]
+    volumes:
+      - ./mosquitto:/mosquitto/config:ro
+      - ${FA_HOME:?}/deploy/pki/ca.crt:/pki/ca.crt:ro
+      - ${FA_HOME:?}/deploy/pki/broker.crt:/pki/broker.crt:ro
+      - ${FA_HOME:?}/deploy/pki/broker.key:/pki/broker.key:ro
+      - ${FA_HOME:?}/deploy/pki/crl.pem:/pki/crl.pem:ro
+
+  server:
+    <<: *node
+    depends_on: [broker, cleveland, hungarian, switzerland, va]
+    environment:
+      <<: *env
+      NETEM: ${NETEM_SERVER:-delay 25ms rate 100mbit}
+    command: [serve, configs/deploy/heart-fedavg.yaml, --sites, cleveland, hungarian, switzerland, va]
+    volumes:
+      - ${FA_HOME:?}/deploy/pki/ca.crt:/pki/ca.crt:ro
+      - ${FA_HOME:?}/deploy/pki/server.crt:/pki/server.crt:ro
+      - ${FA_HOME:?}/deploy/pki/server.key:/pki/server.key:ro
+      - ${FA_HOME:?}/runs:/fa/runs
+
+  cleveland:
+    <<: *node
+    environment:
+      <<: *env
+      NETEM: ${NETEM_CLIENT:-delay 25ms rate 20mbit}
+    command: [join, configs/deploy/heart-fedavg.yaml, --site, cleveland]
+    volumes:
+      - ${FA_HOME:?}/deploy/pki/ca.crt:/pki/ca.crt:ro
+      - ${FA_HOME:?}/deploy/pki/cleveland.crt:/pki/cleveland.crt:ro
+      - ${FA_HOME:?}/deploy/pki/cleveland.key:/pki/cleveland.key:ro
+      - ${FA_HOME:?}/data/heart/processed.cleveland.data:/fa/data/heart/processed.cleveland.data:ro
+
+  hungarian:
+    <<: *node
+    environment:
+      <<: *env
+      NETEM: ${NETEM_CLIENT:-delay 25ms rate 20mbit}
+    command: [join, configs/deploy/heart-fedavg.yaml, --site, hungarian]
+    volumes:
+      - ${FA_HOME:?}/deploy/pki/ca.crt:/pki/ca.crt:ro
+      - ${FA_HOME:?}/deploy/pki/hungarian.crt:/pki/hungarian.crt:ro
+      - ${FA_HOME:?}/deploy/pki/hungarian.key:/pki/hungarian.key:ro
+      - ${FA_HOME:?}/data/heart/processed.hungarian.data:/fa/data/heart/processed.hungarian.data:ro
+
+  switzerland:
+    <<: *node
+    environment:
+      <<: *env
+      NETEM: ${NETEM_CLIENT:-delay 25ms rate 20mbit}
+    command: [join, configs/deploy/heart-fedavg.yaml, --site, switzerland]
+    volumes:
+      - ${FA_HOME:?}/deploy/pki/ca.crt:/pki/ca.crt:ro
+      - ${FA_HOME:?}/deploy/pki/switzerland.crt:/pki/switzerland.crt:ro
+      - ${FA_HOME:?}/deploy/pki/switzerland.key:/pki/switzerland.key:ro
+      - ${FA_HOME:?}/data/heart/processed.switzerland.data:/fa/data/heart/processed.switzerland.data:ro
+
+  va:
+    <<: *node
+    environment:
+      <<: *env
+      NETEM: ${NETEM_CLIENT:-delay 25ms rate 20mbit}
+    command: [join, configs/deploy/heart-fedavg.yaml, --site, va]
+    volumes:
+      - ${FA_HOME:?}/deploy/pki/ca.crt:/pki/ca.crt:ro
+      - ${FA_HOME:?}/deploy/pki/va.crt:/pki/va.crt:ro
+      - ${FA_HOME:?}/deploy/pki/va.key:/pki/va.key:ro
+      - ${FA_HOME:?}/data/heart/processed.va.data:/fa/data/heart/processed.va.data:ro
+
+networks:
+  fl:
+    internal: true
