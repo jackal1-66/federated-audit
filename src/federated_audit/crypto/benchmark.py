@@ -1,0 +1,147 @@
+"""Overhead of secure aggregation per model, scheme and ring dimension.
+
+For each configuration: number of values sent, ciphertexts per client, bytes per client per
+round (serialised messages, as counted by the channel), and the time to encrypt (one client),
+aggregate (server, all clients) and decrypt (one client). Paillier runs on the smallest model
+only: it encrypts one value per ciphertext.
+"""
+
+import functools
+import operator
+import time
+from collections.abc import Callable
+from concurrent.futures import ProcessPoolExecutor
+from typing import Any
+
+import numpy as np
+import torch
+from torch import nn
+
+from federated_audit.crypto import ckks, paillier, secagg
+from federated_audit.fl.messages import Message, encode
+from federated_audit.models import lora, tabular, vision, vision_small
+
+
+def _efficientnet() -> nn.Module:
+    return vision.efficientnet(8, pretrained=False)
+
+
+def model_vectors() -> dict[str, int]:
+    """Number of floating-point values each model variant sends per round."""
+    mlp = tabular.mlp(13, 64)
+    cnn = vision_small.small_cnn(8, 64, 32)
+    effnet = _efficientnet()
+    adapted = lora.apply_lora(_efficientnet())
+    count: Callable[[nn.Module], int] = lambda m: sum(  # noqa: E731
+        v.numel() for v in m.state_dict().values() if v.is_floating_point()
+    )
+    head = effnet.classifier[1]
+    return {
+        "mlp (heart)": count(mlp),
+        "small cnn (64 px)": count(cnn),
+        "efficientnet-b0, all": count(effnet),
+        "efficientnet-b0, head only": sum(p.numel() for p in head.parameters()),
+        "efficientnet-b0, lora r=4": sum(
+            p.numel() for n, p in adapted.named_parameters() if n in lora.adapter_names(adapted)
+        ),
+    }
+
+
+def _timed(fn: Callable[[], Any]) -> tuple[Any, float]:
+    started = time.perf_counter()
+    out = fn()
+    return out, time.perf_counter() - started
+
+
+def bench_ckks(length: int, n: int, clients: int) -> dict[str, Any]:
+    params = ckks.CKKSParams(poly_modulus_degree=n)
+    authority = ckks.KeyAuthority(params)
+    client = ckks.load_context(authority.client_context())
+    server = ckks.load_context(authority.server_context())
+    rng = np.random.default_rng(0)
+    vector = rng.normal(0, 1e-3, length)
+    blobs, t_enc = _timed(lambda: ckks.encrypt(client, vector, params.slots))
+    message = Message("update", 0, "c", blobs={f"ct/{i}": b for i, b in enumerate(blobs)})
+    total, t_agg = _timed(lambda: ckks.add(server, [blobs] * clients))
+    _, t_dec = _timed(lambda: ckks.decrypt(client, total, length))
+    return {
+        "ciphertexts": len(blobs),
+        "bytes": len(encode(message)),
+        "encrypt_s": t_enc,
+        "aggregate_s": t_agg,
+        "decrypt_s": t_dec,
+    }
+
+
+def bench_secagg(length: int, clients: int) -> dict[str, Any]:
+    vector = np.random.default_rng(0).normal(0, 1e-3, length)
+    masked, t_enc = _timed(lambda: secagg.mask(vector, 0, clients, 0, 0).astype(np.uint32))
+    message = Message("update", 0, "c", blobs={"masked": masked.tobytes()})
+    vectors = [masked.astype(np.uint64)] * clients
+    _, t_agg = _timed(lambda: secagg.unmask_sum(vectors))
+    return {
+        "ciphertexts": 0,
+        "bytes": len(encode(message)),
+        "encrypt_s": t_enc,
+        "aggregate_s": t_agg,
+        "decrypt_s": 0.0,
+    }
+
+
+def _paillier_chunk(args: tuple[Any, list[float]]) -> list[Any]:
+    public, values = args
+    return paillier.encrypt(public, values)
+
+
+def bench_paillier(length: int, clients: int, workers: int) -> dict[str, Any]:
+    public, private = paillier.keypair(2048)
+    values = np.random.default_rng(0).normal(0, 1e-3, length).tolist()
+    chunks = [values[i : i + 256] for i in range(0, length, 256)]
+    started = time.perf_counter()
+    with ProcessPoolExecutor(workers) as pool:
+        encrypted = [
+            c for part in pool.map(_paillier_chunk, [(public, ch) for ch in chunks]) for c in part
+        ]
+    t_enc = time.perf_counter() - started
+    total, t_agg = _timed(
+        lambda: [functools.reduce(operator.add, [c] * clients) for c in encrypted]
+    )
+    _, t_dec = _timed(lambda: [private.decrypt(c) for c in total])
+    return {
+        "ciphertexts": length,
+        "bytes": length * paillier.ciphertext_bytes(public),
+        "encrypt_s": t_enc,
+        "encrypt_workers": workers,
+        "aggregate_s": t_agg,
+        "decrypt_s": t_dec,
+    }
+
+
+def run(clients: int = 6, paillier_workers: int = 16) -> list[dict[str, Any]]:
+    torch.manual_seed(0)
+    rows = []
+    for model, length in model_vectors().items():
+        plain = len(encode(Message("update", 0, "c", tensors={"w": torch.zeros(length)})))
+        rows.append({"model": model, "values": length, "scheme": "plaintext", "bytes": plain})
+        rows.append(
+            {"model": model, "values": length, "scheme": "secagg", **bench_secagg(length, clients)}
+        )
+        for n in (8192, 16384):
+            rows.append(
+                {
+                    "model": model,
+                    "values": length,
+                    "scheme": f"ckks N={n}",
+                    **bench_ckks(length, n, clients),
+                }
+            )
+    mlp = next(r["values"] for r in rows if r["model"] == "mlp (heart)")
+    rows.append(
+        {
+            "model": "mlp (heart)",
+            "values": mlp,
+            "scheme": "paillier 2048",
+            **bench_paillier(mlp, clients, paillier_workers),
+        }
+    )
+    return rows
