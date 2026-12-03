@@ -58,8 +58,9 @@ trusted. Every run record stores the resolved parameters (`final.privacy`).
 - **Mechanism:** Poisson subsampling with rate q = B/n, per-sample clipping to C, and Gaussian
   noise σC on each step. RDP accounting (Mironov 2017, using Opacus's analysis) covers all of a
   client's local steps across all rounds.
-- **δ:** 1/n per site by default. This is the permissive end of common practice, where
-  δ ≪ 1/n is recommended.
+- **δ:** 1/(10 n) per site by default, below 1/n: at δ = 1/n a mechanism that publishes one
+  randomly chosen record in full would satisfy the definition. The membership experiment trains
+  on half of each site, so there n is the size of the half-site.
 - **Trust:** each client adds its own noise. The server and model users need not be trusted:
   everything they see is post-processing of DP outputs.
 - **Covers:** every update the client sends and the final model, with respect to that client's
@@ -82,9 +83,10 @@ trusted. Every run record stores the resolved parameters (`final.privacy`).
 
 - An (ε, δ) guarantee bounds every attack's ROC curve:
   TPR ≤ min(1, e^ε·FPR + δ, 1 − e^−ε·(1 − δ − FPR)).
-  At ε = 8 this bound allows a perfect attack. Even so, LiRA against an overfitting MLP fell
-  from AUC 0.734 without DP to 0.509 at ε = 8 (`results/heart_membership.md`). The measured
-  protection is far stronger than the proven one. Only the proven one is a guarantee.
+  At ε = 8 this bound allows an almost perfect attack (AUC 0.9997). Even so, LiRA against an
+  overfitting MLP fell from AUC 0.729 without DP to 0.507 at ε = 8
+  (`results/heart_membership.md`). The measured protection is far stronger than the proven
+  one. Only the proven one is a guarantee.
 - The logistic model leaks no measurable membership even without DP (LiRA AUC 0.512), so on it
   DP buys no measured privacy.
 - The noise comes from PyTorch's generator, which is not a cryptographically secure source. A
@@ -99,8 +101,8 @@ trusted. Every run record stores the resolved parameters (`final.privacy`).
 
 **Does not hide:**
 - **What the decrypted model reveals.** LiRA against the overfitting MLP trained with CKKS
-  reaches AUC 0.729, the same as without encryption (0.734). Adding sample-level DP at ε = 8
-  brings it to 0.509 (`results/heart_membership_encrypted.md`). Encryption and DP protect
+  reaches AUC 0.733, the same as without encryption (0.729). Adding sample-level DP at ε = 8
+  brings it to 0.507 (`results/heart_membership_encrypted.md`). Encryption and DP protect
   different things and are complementary.
 - Sample counts, participation, timing and ciphertext sizes.
 

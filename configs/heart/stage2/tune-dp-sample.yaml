@@ -1,5 +1,5 @@
 # Stage 2: learning rate and clip norm for sample-level DP-SGD, tuned at epsilon 4 on
-# validation data only (delta = 1/n per site).
+# validation data only (delta = 1/(10 n) per site).
 name: heart-s2-tune-sample
 dataset: {name: heart}
 model: {name: logistic}

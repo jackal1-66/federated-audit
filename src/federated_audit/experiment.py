@@ -268,7 +268,7 @@ def _sample_dp(
     for site in sites:
         n = len(site.train)  # type: ignore[arg-type]
         rate = min(1.0, dp.batch_size / n)
-        delta = dp.delta if dp.delta is not None else 1.0 / n
+        delta = dp.delta if dp.delta is not None else 0.1 / n
         sigma = accounting.noise_multiplier_for(dp.epsilon, delta, rate, steps)
         per_client[site.name] = DPConfig(sigma, dp.max_grad_norm, rate)
         summary[site.name] = {

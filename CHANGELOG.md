@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Sample-level DP: the default δ is now 1/(10 n) per site instead of 1/n, so that a mechanism
+  releasing one whole record no longer satisfies the guarantee. Sample-level DP and membership
+  results regenerated; conclusions unchanged, bounds tighter (attack AUC bound at ε = 1:
+  0.733 instead of 0.751).
+
 ## 0.1.0
 
 First release.

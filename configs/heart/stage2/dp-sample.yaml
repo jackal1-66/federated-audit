@@ -1,6 +1,7 @@
-# Stage 2: sample-level DP-SGD on every client, epsilon in {inf, 8, 4, 2, 1}, delta = 1/n per
+# Stage 2: sample-level DP-SGD on every client, epsilon in {inf, 8, 4, 2, 1}, delta = 1/(10 n) per
 # site, over all 400 local steps (40 rounds x 10). lr 0.01 and clip 2.0 chosen on validation
-# at epsilon 4 (results/tuning_tune-dp-sample.md). The server need not be trusted.
+# at epsilon 4 (results/tuning_tune-dp-sample.md); after the change from delta = 1/n they tie
+# (0.8459) with lr 0.03 and clip 0.5, and are kept. The server need not be trusted.
 name: heart-s2-sample
 dataset: {name: heart}
 model: {name: logistic}

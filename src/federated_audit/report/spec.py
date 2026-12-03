@@ -137,8 +137,8 @@ REPORTS: dict[str, Report] = {
         ),
     ),
     "heart_dp_sample": Report(
-        "Fed-Heart-Disease, sample-level DP-SGD on every client (delta = 1/n per site, 400 local "
-        f"steps), test AUC per site. The server need not be trusted. {_BOOT}",
+        "Fed-Heart-Disease, sample-level DP-SGD on every client (delta = 1/(10 n) per site, "
+        f"400 local steps), test AUC per site. The server need not be trusted. {_BOOT}",
         SiteTable("auc", [(f"epsilon {e}", f"heart-s2-sample--eps-{e}") for e in EPSILONS]),
     ),
     "heart_dp_local": Report(

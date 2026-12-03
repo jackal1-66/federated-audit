@@ -48,7 +48,7 @@ def dp_utility(out: Path) -> Path:
                 x, y, color=COLOURS[i], marker=MARKERS[i], markersize=6, linewidth=2, label=site
             )
         ax.set_xticks(x, ["∞", "8", "4", "2", "1"])
-        ax.set_xlabel("ε (δ = 1/n per site; client-level δ = 1e-5)", color=TEXT)
+        ax.set_xlabel("ε (δ = 1/(10 n) per site; client-level δ = 1e-5)", color=TEXT)
         ax.set_title(title, color=TEXT, loc="left", fontsize=11)
         _style(ax)
     axes[0].set_ylabel("test AUC (mean of 3 seeds)", color=TEXT)

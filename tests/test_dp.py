@@ -175,7 +175,7 @@ def test_sample_level_dp_run_records_calibrated_privacy() -> None:
         assert info["epsilon"] <= 2.0
         assert info["epsilon"] == pytest.approx(2.0, rel=0.01)
         assert info["steps"] == 20
-        assert info["delta"] == pytest.approx(1 / {"site0": 240, "site1": 120, "site2": 60}[name])
+        assert info["delta"] == pytest.approx(0.1 / {"site0": 240, "site1": 120, "site2": 60}[name])
     assert clients["site2"]["sample_rate"] > clients["site0"]["sample_rate"]
 
 

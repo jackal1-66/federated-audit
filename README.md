@@ -26,7 +26,7 @@ records by one command.
   ISIC centre out of six makes 82% of triggered lesions "benign" under FedAvg (control: 10%),
   and the median does not help (92%), while clean accuracy barely changes.
 - **A formal ε and measured leakage are far apart.** Against an overfitting MLP, LiRA reaches
-  AUC 0.734; sample-level DP-SGD at ε = 8 brings it to 0.509 (chance), although the ε = 8
+  AUC 0.729; sample-level DP-SGD at ε = 8 brings it to 0.507 (chance), although the ε = 8
   guarantee allows an almost perfect attack (AUC bound 0.9997). The logistic model shows no
   measurable leakage even without DP, and is also the more accurate model.
 - **Client-level DP is expensive with four hospitals**: site-macro AUC falls from 0.839 to 0.714
@@ -34,7 +34,7 @@ records by one command.
   by sampling.
 - **Encryption hides updates, not what the model reveals, and removes robustness.** CKKS-trained
   models match plaintext FedAvg to four decimals, and membership inference against them is
-  unchanged (LiRA AUC 0.729 vs 0.734). Median and Krum cannot run on ciphertexts; client-side
+  unchanged (LiRA AUC 0.733 vs 0.729). Median and Krum cannot run on ciphertexts; client-side
   clipping does not stop a client that skips it (AUC 0.650 vs 0.802 for the plaintext median).
 - **CKKS costs about 14x the bytes of plaintext** for large models: 233 MB per client per round
   for EfficientNet-B0. Sharing only LoRA adapters cuts this to 9.9 MB. Paillier is impractical:
@@ -68,7 +68,10 @@ uv run federated-audit report
 ```
 
 This trains 129 runs (3 seeds each) and regenerates the Heart tables in `results/`; on our
-machine the runs took 4 min 54 s and reproduced the committed tables byte for byte.
+machine the runs took 4 min 54 s and reproduced the committed tables byte for byte. On a
+second machine with a different CPU, every table from the logistic model was again identical;
+results for the 256-unit MLP (`heart_dp_mlp.md` and the MLP rows of the membership tables)
+differ in the third decimal, from floating-point differences between CPUs.
 Membership inference (`federated-audit membership configs/heart/stage2/membership.yaml`) trains
 32 models per variant and takes longer. Fed-ISIC2019 needs a GPU:
 `federated-audit prepare isic2019` downloads about 9.8 GB.
@@ -119,13 +122,13 @@ can reach under the guarantee ([`heart_membership.md`](results/heart_membership.
 
 | ε | sample-level DP-SGD, AUC | client-level DP-FedAvg, AUC | LiRA AUC, logistic (sample-level) | LiRA AUC, overfitting MLP (sample-level) | bound on attack AUC |
 |---|---|---|---|---|---|
-| ∞ | 0.839 | 0.839 | 0.512 | 0.734 | 1.000 |
-| 8 | 0.839 | 0.837 | 0.498 | 0.509 | 1.000 |
-| 4 | 0.839 | 0.818 | 0.497 | – | 0.983 |
-| 2 | 0.839 | 0.763 | 0.499 | – | 0.890 |
-| 1 | 0.831 | 0.714 | 0.500 | 0.499 | 0.751 |
+| ∞ | 0.839 | 0.839 | 0.512 | 0.729 | 1.000 |
+| 8 | 0.838 | 0.837 | 0.497 | 0.507 | 1.000 |
+| 4 | 0.839 | 0.818 | 0.497 | – | 0.982 |
+| 2 | 0.838 | 0.763 | 0.499 | – | 0.882 |
+| 1 | 0.831 | 0.714 | 0.500 | 0.497 | 0.733 |
 
-What the guarantees cover: sample-level DP protects one patient's record (δ = 1/n per site,
+What the guarantees cover: sample-level DP protects one patient's record (δ = 1/(10 n) per site,
 RDP accounting over all local steps); the server need not be trusted. Client-level DP protects a
 whole hospital's data (δ = 1e-5); the server must be trusted to add the noise. See
 [`docs/threat_model.md`](docs/threat_model.md).
