@@ -14,7 +14,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install (CPU torch, locked)
-        run: uv sync --locked --extra cpu
+        run: uv sync --locked --extra cpu --extra flower
       - name: Lint
         run: uv run ruff check .
       - name: Format
