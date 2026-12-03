@@ -27,8 +27,8 @@ records by one command.
   and the median does not help (92%), while clean accuracy barely changes.
 - **A formal ε and measured leakage are far apart.** Against an overfitting MLP, LiRA reaches
   AUC 0.734; sample-level DP-SGD at ε = 8 brings it to 0.509 (chance), although the ε = 8
-  guarantee allows a perfect attack. The logistic model shows no measurable leakage even without
-  DP, and is also the more accurate model.
+  guarantee allows an almost perfect attack (AUC bound 0.9997). The logistic model shows no
+  measurable leakage even without DP, and is also the more accurate model.
 - **Client-level DP is expensive with four hospitals**: site-macro AUC falls from 0.839 to 0.714
   at ε = 1, because the noise is divided among only four clients and there is no amplification
   by sampling.
@@ -140,15 +140,18 @@ sees the update; the attacker knows the labels and inverts the gradient
 ([`isic2019_inversion.md`](results/isic2019_inversion.md)). PSNR of a random image is about
 7-8 dB.
 
-| batch size | no DP | clipping only (C = 1) | DP-SGD step, σ = 0.1 |
+| batch size | no DP | clipping only (C = 1) | DP-SGD step, σ = 0.1 (ε ≈ 96) |
 |---|---|---|---|
 | 1 | 26.9 dB, SSIM 0.60 | 26.0 dB, SSIM 0.55 | 9.3 dB, SSIM 0.01 |
 | 4 | 12.2 dB, SSIM 0.13 | 12.1 dB, SSIM 0.13 | 7.6 dB, SSIM 0.01 |
 | 16 | 12.1 dB, SSIM 0.05 | 12.2 dB, SSIM 0.06 | 7.5 dB, SSIM 0.01 |
 
 A single-image update leaks the image; clipping alone does nothing against this attack (the
-attack matches the gradient's direction, which clipping preserves); a little noise destroys
-the reconstruction. Larger batches defeat this attack configuration, which is not a guarantee.
+attack matches the gradient's direction, which clipping preserves). Noise with σ = 0.1 already
+destroys the reconstruction, although for a single step it corresponds to ε ≈ 96 (δ = 1e-5),
+which is no meaningful formal guarantee: this attack is weaker than the worst case DP
+protects against, and a stronger attack could do better. Larger batches defeat this attack
+configuration, which is not a guarantee either.
 
 ![Gradient inversion examples](results/figures/inversion_grid.png)
 
