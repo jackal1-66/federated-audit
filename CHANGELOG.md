@@ -17,6 +17,19 @@
   seeds), because the bootstrap interval covers test sampling but not the DP noise, which varies
   strongly between seeds. Those tables now show the standard deviation over seeds.
 - Dependencies: `cryptography`; OpenFHE (BSD-2-Clause) as an optional extra.
+- Adaptive attacks: ALIE and IPM (`alie`, `ipm`), with colluding attackers who see the honest
+  updates of the round.
+- Defences: FLAME (`flame`) and norm bounding with weak DP (`norm_clip` with `noise_std`).
+- Krum, norm clipping and FLAME measure updates on trained parameters only; batch-norm running
+  statistics are averaged unclipped. On Fed-ISIC2019 the statistics made up almost all of an
+  update's norm. No committed result changes (they use FedAvg and the median there).
+- Empirical lower bound on ε from membership scores (`attacks/audit.py`), heuristic.
+- New results: `heart_adaptive`, `heart_defences_crude`, `heart_dp_robust`,
+  `heart_membership_audit`.
+- Membership results regenerated on this machine: the non-DP MLP rows differ in the third
+  decimal (LiRA AUC 0.729 → 0.734; with CKKS 0.733 → 0.730) from floating-point differences
+  between machines; the same code at the earlier commit gives the new values here. DP rows are
+  unchanged.
 
 - Sample-level DP: the default δ is now 1/(10 n) per site instead of 1/n, so that a mechanism
   releasing one whole record no longer satisfies the guarantee. Sample-level DP and membership

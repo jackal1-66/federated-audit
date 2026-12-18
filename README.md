@@ -25,10 +25,18 @@ records by one command.
   six drive FedAvg to AUC 0.298; the coordinate-wise median keeps 0.793. But a backdoor from one
   ISIC centre out of six makes 82% of triggered lesions "benign" under FedAvg (control: 10%),
   and the median does not help (92%), while clean accuracy barely changes.
+- **Differential privacy gives attacks designed against robust rules room to hide.** ALIE
+  (attackers send the honest mean minus z standard deviations) does nothing on Heart without DP:
+  honest updates agree so closely that the shift is tiny (every rule 0.80–0.81 at z = 1). With
+  sample-level DP at ε = 1 the honest updates become noisy, and the same attack drives the
+  median to AUC 0.596, Krum to 0.524 and FLAME to 0.632, while plain FedAvg keeps 0.743
+  (20 seeds, sd ≤ 0.03). The robust rules pick the attackers' update because it looks typical.
 - **A formal ε and measured leakage are far apart.** Against an overfitting MLP, LiRA reaches
-  AUC 0.729; sample-level DP-SGD at ε = 8 brings it to 0.507 (chance), although the ε = 8
-  guarantee allows an almost perfect attack (AUC bound 0.9997). The logistic model shows no
-  measurable leakage even without DP, and is also the more accurate model.
+  AUC 0.734; sample-level DP-SGD at ε = 8 brings it to 0.507 (chance), although the ε = 8
+  guarantee allows an almost perfect attack (AUC bound 0.9997). Turned into a heuristic lower
+  bound on ε, the attack demonstrates ε ≥ 2.07 for the MLP without DP and nothing for any DP
+  model. The logistic model shows no measurable leakage even without DP, and is also the more
+  accurate model.
 - **Client-level DP is expensive with four hospitals**: site-macro AUC falls from 0.840 to 0.792
   at ε = 8 and 0.562 at ε = 1 (mean of 20 seeds), because the noise is divided among only four
   clients and there is no amplification by sampling. Its results vary strongly between seeds
@@ -40,7 +48,7 @@ records by one command.
   dropouts at a cost of 0.004 AUC.
 - **Encryption hides updates, not what the model reveals, and removes robustness.** CKKS-trained
   models match plaintext FedAvg to four decimals, and membership inference against them is
-  unchanged (LiRA AUC 0.733 vs 0.729). Median and Krum cannot run on ciphertexts; client-side
+  unchanged (LiRA AUC 0.730 vs 0.734). Median and Krum cannot run on ciphertexts; client-side
   clipping does not stop a client that skips it (AUC 0.650 vs 0.802 for the plaintext median).
 - **CKKS costs about 14x the bytes of plaintext** for large models: 233 MB per client per round
   for EfficientNet-B0. Sharing only LoRA adapters cuts this to 9.9 MB. Paillier is impractical:
@@ -81,7 +89,8 @@ and reproduced the committed tables byte for byte. On a second machine with a di
 every table from the logistic model was again identical; results for the 256-unit MLP (`heart_dp_mlp.md` and the MLP rows of the membership tables)
 differ in the third decimal, from floating-point differences between CPUs.
 Membership inference (`federated-audit membership configs/heart/stage2/membership.yaml`) trains
-32 models per variant and takes longer. Fed-ISIC2019 needs a GPU:
+32 models per variant and takes longer. The attack experiments in `configs/heart/stage7/` run
+1,560 more trainings (20 seeds each), about 2 minutes on 50 cores. Fed-ISIC2019 needs a GPU:
 `federated-audit prepare isic2019` downloads about 9.8 GB.
 
 ## Results
@@ -123,6 +132,34 @@ of other classes predicted benign; one seed) ([`isic2019_backdoor.md`](results/i
 | poisoning half of one centre's images | 0.824 | 0.923 |
 | poisoning plus model replacement (x5) | 0.999 | 0.984 |
 
+### Attacks designed against robust aggregation
+
+Fed-Heart-Disease re-split into 6 clients as above, 2 colluding attackers who see the honest
+updates of each round; pooled test AUC, 20 seeds
+([`heart_adaptive.md`](results/heart_adaptive.md),
+[`heart_defences_crude.md`](results/heart_defences_crude.md),
+[`heart_dp_robust.md`](results/heart_dp_robust.md)). ALIE (Baruch et al. 2019) sends μ − zσ of
+the honest updates; IPM (Xie et al. 2019) sends −ε·μ. FLAME (Nguyen et al. 2022) clusters
+updates by angle, clips to the median norm and adds noise; clip + weak DP is norm bounding with
+small noise (Sun et al. 2019).
+
+| attack (2 of 6) | FedAvg | median | trimmed mean | Krum | Multi-Krum | clip | clip + weak DP | FLAME |
+|---|---|---|---|---|---|---|---|---|
+| none | 0.804 | 0.806 | 0.805 | 0.796 | 0.798 | 0.804 | 0.804 | 0.798 |
+| ALIE, z = 1 | 0.807 | 0.807 | 0.807 | 0.802 | 0.806 | 0.807 | 0.806 | 0.809 |
+| IPM, ε = 0.5 | 0.795 | 0.799 | 0.793 | 0.774 | 0.749 | 0.795 | 0.794 | 0.776 |
+| IPM, ε = 4 | 0.225 | 0.795 | 0.240 | 0.798 | 0.802 | 0.658 | 0.652 | 0.803 |
+| sign flip (−4x) | 0.345 | 0.797 | – | 0.798 | – | – | 0.742 | 0.803 |
+| ALIE z = 1, with DP-SGD at ε = 1 | 0.743 | 0.596 | – | 0.524 | – | – | – | 0.632 |
+
+With 4–6 clients the honest updates of the logistic model point in almost the same direction,
+which leaves ALIE no room: its paper value of z is 0 for one attacker of six and 0.43 for two,
+and z = 1 still changes nothing. DP noise provides the room. Without DP the median holds
+against every attack here (0.795 or more); FLAME too, except for a small loss under IPM with
+ε = 0.5 (0.776), which also hurts Krum and Multi-Krum: the attackers' small, shared update looks
+central. Without attack, DP-SGD at ε = 1 costs FedAvg 0.008 AUC; with ALIE the robust rules
+lose 0.2–0.3. The sign-flip row uses 20 seeds; the 3-seed table above gives FedAvg 0.298.
+
 ### Differential privacy: utility and measured leakage
 
 Fed-Heart-Disease. Utility is site-macro test AUC
@@ -132,7 +169,7 @@ can reach under the guarantee ([`heart_membership.md`](results/heart_membership.
 
 | ε | sample-level DP-SGD, AUC | client-level DP-FedAvg, AUC | LiRA AUC, logistic (sample-level) | LiRA AUC, overfitting MLP (sample-level) | bound on attack AUC |
 |---|---|---|---|---|---|
-| ∞ | 0.839 | 0.840 | 0.512 | 0.729 | 1.000 |
+| ∞ | 0.839 | 0.840 | 0.512 | 0.734 | 1.000 |
 | 8 | 0.838 | 0.792 (sd 0.04) | 0.497 | 0.507 | 1.000 |
 | 4 | 0.839 | 0.728 (sd 0.09) | 0.497 | – | 0.982 |
 | 2 | 0.838 | 0.625 (sd 0.14) | 0.499 | – | 0.882 |
@@ -142,6 +179,12 @@ What the guarantees cover: sample-level DP protects one patient's record (δ = 1
 RDP accounting over all local steps); the server need not be trusted. Client-level DP protects a
 whole hospital's data (δ = 1e-5); the server must be trusted to add the noise. See
 [`docs/threat_model.md`](docs/threat_model.md).
+
+An empirical lower bound on ε (Jagielski et al. 2020) turns the attack's measured TPR and FPR
+into the smallest ε consistent with them; it is heuristic here because the samples of one model
+are not independent trials ([`heart_membership_audit.md`](results/heart_membership_audit.md)).
+LiRA demonstrates ε ≥ 2.07 for the MLP without DP (2.04 with CKKS) and 0 for every DP model and
+for the logistic model.
 
 ![Utility per hospital vs epsilon](results/figures/dp_utility.png)
 ![Membership leakage vs the DP bound](results/figures/membership.png)
@@ -249,8 +292,10 @@ Configs are in `configs/`; each states where its hyper-parameters came from.
   and make per-site intervals wide (Switzerland has 16 test patients).
 - **Public research datasets**, not a clinical deployment. Results do not transfer automatically
   to other hospitals, tasks or models.
-- **Attacks are simple.** Our malicious clients are easy to detect, so robustness results are an
-  upper bound; membership and inversion attacks are strong but specific attacks, not worst cases.
+- **Attacks are specific.** Besides crude attacks we run two adaptive ones (ALIE, IPM), but
+  stronger optimisation-based attacks exist, so robustness results remain an upper bound.
+  Membership and inversion attacks are strong but specific attacks, not worst cases, and the
+  empirical ε is a heuristic lower bound, not an audit.
 - **TenSEAL and OpenFHE parameters are not audited**; secure aggregation assumes a semi-honest
   server, distributed DP assumes honest clients, and the code makes further simplifications
   listed in [`docs/threat_model.md`](docs/threat_model.md). It is not fit for deployment.

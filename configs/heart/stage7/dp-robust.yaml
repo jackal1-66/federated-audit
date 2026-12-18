@@ -1,0 +1,25 @@
+# Stage 7: sample-level DP-SGD (epsilon 1, the settings of configs/heart/stage2/dp-sample.yaml)
+# combined with robust aggregation, on the 6-client split of the robustness experiments. Does
+# DP noise in honest updates make robust rules worse at telling honest from malicious?
+name: heart-s7-dprobust
+dataset: {name: heart, split: dirichlet, num_clients: 6, alpha: 1.0}
+model: {name: logistic}
+rounds: 40
+local: {steps: 10, batch_size: 16, optimizer: sgd, lr: 0.01}
+eval_every: 40
+device: cpu
+cpu_threads: 1
+seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]  # cheap; DP and attacks vary between seeds
+grid:
+  variants_dp:
+    - {label: nodp}
+    - {label: eps1, local: {dp: {epsilon: 1.0, max_grad_norm: 2.0, batch_size: 16}}}
+  variants_attack:
+    - {label: none}
+    - {label: signflip-2, attack: {kind: sign_flip, scale: 4.0, clients: [client0, client1]}}
+    - {label: alie-2-z1, attack: {kind: alie, z: 1.0, clients: [client0, client1]}}
+  variants_agg:
+    - {label: fedavg}
+    - {label: median, aggregator: {name: median}}
+    - {label: krum, aggregator: {name: krum, params: {f: 1}}}
+    - {label: flame, aggregator: {name: flame}}

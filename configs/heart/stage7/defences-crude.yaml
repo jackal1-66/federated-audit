@@ -1,0 +1,19 @@
+# Stage 7: FLAME and weak-DP norm clipping against the crude attacks of stage 1
+# (configs/heart/stage1/robustness.yaml), so that the new defences can be compared on both.
+name: heart-s7-crude
+dataset: {name: heart, split: dirichlet, num_clients: 6, alpha: 1.0}
+model: {name: logistic}
+rounds: 40
+local: {steps: 10, batch_size: 16, optimizer: sgd, lr: 0.01}
+eval_every: 40
+device: cpu
+cpu_threads: 1
+seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]  # cheap; DP and attacks vary between seeds
+grid:
+  variants_attack:
+    - {label: signflip-2, attack: {kind: sign_flip, scale: 4.0, clients: [client0, client1]}}
+    - {label: scale-2, attack: {kind: scale, scale: 10.0, clients: [client0, client1]}}
+    - {label: labelflip-2, attack: {kind: label_flip, clients: [client0, client1]}}
+  variants_agg:
+    - {label: clip-weakdp, aggregator: {name: norm_clip, params: {max_norm: 0.1, noise_std: 0.005}}}
+    - {label: flame, aggregator: {name: flame}}

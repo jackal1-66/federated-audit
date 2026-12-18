@@ -11,6 +11,6 @@ Membership inference against the final global model (32 models on random halves 
 | logistic-client-eps4 | 4.00 | 0.514 | 0.490 | 0.012 | 0.045 | 0.982 | 0.545 | 0.983 |
 | logistic-client-eps2 | 2.00 | 0.511 | 0.498 | 0.011 | 0.048 | 0.881 | 0.074 | 0.369 |
 | logistic-client-eps1 | 1.00 | 0.509 | 0.502 | 0.011 | 0.049 | 0.731 | 0.027 | 0.136 |
-| mlp-nodp | inf | 0.621 | 0.729 | 0.074 | 0.212 | 1.000 | 1.000 | 1.000 |
+| mlp-nodp | inf | 0.623 | 0.734 | 0.080 | 0.219 | 1.000 | 1.000 | 1.000 |
 | mlp-sample-eps8 | 8.00 | 0.533 | 0.507 | 0.017 | 0.058 | 1.000 | 1.000 | 1.000 |
 | mlp-sample-eps1 | 1.00 | 0.516 | 0.497 | 0.003 | 0.050 | 0.733 | 0.031 | 0.140 |

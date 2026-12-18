@@ -63,6 +63,28 @@ accuracy under label-flipping-style attacks on MNIST. *Difference:* the rates as
 honest data. Natural hospital splits break that assumption, so a robust aggregator may discard
 an honest but unusual site. We measure that per site.
 
+**Baruch et al. 2019, "A Little Is Enough: Circumventing Defenses For Distributed Learning"
+(NeurIPS). ALIE.** Colluding attackers send the honest mean minus z standard deviations per
+coordinate, with z chosen so that the attack stays within the range robust rules accept.
+Measured: accuracy loss and backdoors against Krum, Bulyan and trimmed mean with 50 workers.
+*Difference:* with 6 clients the paper's z is 0 or 0.43; we find the attack harmless without
+DP and damaging once DP noise widens the honest spread.
+
+**Xie et al. 2019, "Fall of Empires: Breaking Byzantine-tolerant SGD by Inner Product
+Manipulation" (UAI). IPM.** Attackers send −ε times the honest mean, making the aggregate's
+inner product with the true gradient negative. *Difference:* we compare small and large ε
+against eight rules on natural medical data.
+
+**Sun et al. 2019, "Can You Really Backdoor Federated Learning?" (arXiv).** Norm bounding of
+updates plus small Gaussian noise ("weak DP") mitigates backdoors from a minority of clients.
+*Difference:* we test it next to FLAME on Fed-ISIC2019 with a real lesion classifier.
+
+**Nguyen et al. 2022, "FLAME: Taming Backdoors in Federated Learning" (USENIX Security).**
+Cosine-distance HDBSCAN clustering, clipping to the median norm, and noise scaled to that norm.
+Measured: backdoor success and accuracy on image, text and IoT tasks. *Difference:* we run it
+on 6 clients, where the minimum cluster size n/2 + 1 is 4, and with batch-norm statistics kept
+out of the geometry.
+
 ## Differential privacy
 
 **Abadi et al. 2016, "Deep Learning with Differential Privacy" (CCS). DP-SGD.** Per-example
@@ -148,6 +170,13 @@ dummy input to match the gradient's direction (cosine loss), with a total-variat
 Shows recovery from multi-step updates and from batches. Measured: PSNR on ImageNet and
 CIFAR. *Difference:* we attack real client updates from Fed-ISIC2019 at batch sizes 1, 4 and 16,
 with and without DP, and report SSIM/PSNR.
+
+**Jagielski et al. 2020, "Auditing Differentially Private Machine Learning: How Private is
+Private SGD?" (NeurIPS).** Converts an attack's TPR and FPR, with Clopper–Pearson bounds, into
+a lower bound on ε. Nasr et al. 2021 (IEEE S&P) show such bounds become tight with worst-case
+adversaries. Steinke, Nasr and Jagielski 2023 (NeurIPS) audit with one training run by
+inserting independent canaries. *Difference:* we apply the conversion to our LiRA scores as a
+heuristic, since our samples are not independent trials.
 
 ## Benchmarks and platforms
 

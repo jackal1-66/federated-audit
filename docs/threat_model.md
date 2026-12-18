@@ -27,7 +27,7 @@ measurement testbed: the simplifications listed at the end mean it must not be d
 **Robustness:** none. One sign-flipping client out of 6 lowers test AUC from 0.805 to 0.650,
 and two lower it to 0.298 (`results/heart_robustness.md`).
 
-## Robust aggregation (median, trimmed mean, Krum, norm clipping)
+## Robust aggregation (median, trimmed mean, Krum, norm clipping, FLAME)
 
 **Protects against:** a bounded number of clients sending outlying updates. Median and Krum
 hold against one or two sign-flipping clients out of 6. A trimmed mean that trims k values per
@@ -39,7 +39,27 @@ side holds for at most k attackers (`results/heart_robustness.md`).
   the median (control without poisoning: 0.13), because its update resembles honest training
   (`results/isic2019_backdoor.md`). Our sign-flip attacks are easy to detect, so those results
   are an upper bound on robustness.
+- Attacks crafted against the rule. ALIE (attackers send μ − zσ of the honest updates, Baruch
+  et al. 2019) is harmless on Heart without DP, because honest updates agree closely. With
+  sample-level DP at ε = 1 the honest updates are noisy, and the same attack drives the median,
+  Krum and FLAME to AUC 0.52–0.63 while FedAvg keeps 0.74 (`results/heart_dp_robust.md`). DP
+  and robust aggregation, combined, can be worse than either alone. IPM (−ε·μ) defeats the
+  trimmed mean and FedAvg at ε = 4 (`results/heart_adaptive.md`).
 - Privacy leaks: the server must see every individual update.
+
+**Simulated attacker knowledge.** For ALIE and IPM the server hands the attackers the round's
+honest updates before aggregation (`Server.adversary`), as in the papers' threat model of
+colluding attackers who can estimate them. Encryption hides them; the configuration rejects the
+combination.
+
+**FLAME and weak DP** (`aggregators/robust.py`). FLAME (Nguyen et al. 2022) admits only the
+largest HDBSCAN cluster by cosine distance, clips to the median norm and adds Gaussian noise
+λ·S per coordinate. Its noise has no DP guarantee: λ = 0.001 corresponds to ε in the thousands
+in the paper. Norm bounding with weak DP (Sun et al. 2019) adds fixed small noise, likewise
+without a guarantee. Both measure updates on the trained parameters only: on Fed-ISIC2019 a
+round moves the batch-norm running statistics by L2 ~1300 and the weights by ~10, so a norm
+over the whole state would measure the statistics. The statistics themselves are averaged
+without clipping, so an attacker can still shift them.
 
 **Cost:** these rules ignore sample counts, which shifts weight towards small sites. On the
 natural Heart split this costs about 0.01 site-macro AUC and almost doubles the rounds needed to
@@ -104,11 +124,18 @@ trusted. Every run record stores the resolved parameters (`final.privacy`).
 - An (ε, δ) guarantee bounds every attack's ROC curve:
   TPR ≤ min(1, e^ε·FPR + δ, 1 − e^−ε·(1 − δ − FPR)).
   At ε = 8 this bound allows an almost perfect attack (AUC 0.9997). Even so, LiRA against an
-  overfitting MLP fell from AUC 0.729 without DP to 0.507 at ε = 8
+  overfitting MLP fell from AUC 0.734 without DP to 0.507 at ε = 8
   (`results/heart_membership.md`). The measured protection is far stronger than the proven
   one. Only the proven one is a guarantee.
 - The logistic model leaks no measurable membership even without DP (LiRA AUC 0.512), so on it
   DP buys no measured privacy.
+- An empirical lower bound on ε (`attacks/audit.py`, Jagielski et al. 2020) reads the attack's
+  TPR and FPR as a statement about ε: the threshold is chosen on half the attacked samples and
+  the bound computed on the other half with one-sided Clopper–Pearson intervals. LiRA shows
+  ε ≥ 2.07 for the MLP without DP and 0 for every DP model (`results/heart_membership_audit.md`).
+  The intervals treat the samples of one model as independent trials, which they are not, so
+  this is a heuristic, not an audit; a rigorous audit trains one model per trial or inserts
+  independent canaries (Steinke et al. 2023).
 - The noise comes from PyTorch's generator, which is not a cryptographically secure source. A
   deployment needs a CSPRNG and floating-point-safe noise sampling.
 
@@ -121,7 +148,7 @@ trusted. Every run record stores the resolved parameters (`final.privacy`).
 
 **Does not hide:**
 - **What the decrypted model reveals.** LiRA against the overfitting MLP trained with CKKS
-  reaches AUC 0.733, the same as without encryption (0.729). Adding sample-level DP at ε = 8
+  reaches AUC 0.730, the same as without encryption (0.734). Adding sample-level DP at ε = 8
   brings it to 0.507 (`results/heart_membership_encrypted.md`). Encryption and DP protect
   different things and are complementary.
 - Sample counts, participation, timing and ciphertext sizes.
@@ -231,7 +258,8 @@ but not a backdoor whose update looks honest (`results/isic2019_backdoor.md`).
 | Mechanism | Hides updates from server | Hides final model's information | Tolerates malicious clients | Trust needed |
 |---|---|---|---|---|
 | FedAvg | no | no | no | – |
-| Robust aggregation | no | no | up to the rule's bound | – |
+| Robust aggregation | no | no | up to the rule's bound; not against ALIE under DP | – |
+| FLAME, norm bounding + weak DP | no | no | bounded influence; not against ALIE under DP | – |
 | Sample-level DP-SGD | partly (noisy updates) | yes, within (ε, δ) | no | none |
 | Client-level DP-FedAvg | no | yes, within (ε, δ) | no (bounded influence) | server |
 | Client-level distributed DP (Skellam in Bonawitz) | yes (noisy sum visible) | yes, within (ε, δ) | no (bounded influence if it clips) | honest clients |

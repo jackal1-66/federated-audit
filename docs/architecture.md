@@ -14,9 +14,10 @@ src/federated_audit/
   data/             Fed-Heart-Disease, Fed-ISIC2019, synthetic, Dirichlet re-splitting
   models/           logistic, MLP, small CNN, EfficientNet-B0, LoRA adapters
   fl/               messages (wire format), client, server, local training, losses
-  aggregators/      FedAvg, SCAFFOLD, FedOpt, median, trimmed mean, Krum, norm clipping
+  aggregators/      FedAvg, SCAFFOLD, FedOpt, median, trimmed mean, Krum, norm clipping, FLAME
   privacy/          DP-SGD, client-level DP-FedAvg, distributed Skellam DP, RDP accounting
-  attacks/          malicious clients, backdoor, membership inference, gradient inversion
+  attacks/          malicious clients, adaptive attacks (ALIE, IPM), backdoor, membership
+                    inference, empirical epsilon bound, gradient inversion
   crypto/           CKKS, threshold CKKS, pairwise masking, Bonawitz SecAgg, Shamir, Paillier,
                     encrypted FedAvg, overhead and scaling benchmarks
   eval/             metrics, evaluation, bootstrap intervals
@@ -29,7 +30,7 @@ src/federated_audit/
 server state --Message(model/..., control/...)--> Channel --> Client.fit
    Client: load state, train locally (optionally FedProx, SCAFFOLD, DP-SGD), delta = end - start
    Client --Message(delta/..., extra/...)--> Channel --> Server._validate
-server: aggregator.aggregate(state, updates) -> next state
+server: [adversary(updates)] -> aggregator.aggregate(state, updates) -> next state
 ```
 
 - **Deltas, not models.** Clients send the change to the global model. Server optimisers, robust
@@ -40,6 +41,9 @@ server: aggregator.aggregate(state, updates) -> next state
   and never sends them.
 - **Aggregators** implement `aggregate(state, updates)` and may implement `setup` (called once
   with the parameter names) and `broadcast` (extra tensors sent to clients).
+- **Adaptive attacks** (`attacks/adaptive.py`) need the honest updates of the round. The
+  server's optional `adversary` hook replaces the attackers' validated updates before
+  aggregation; this simulates the colluding attackers' knowledge and exists only in simulation.
 - **Validation at the boundary.** The server checks the sender, round, tensor names, shapes,
   finiteness and the reported sample count of every reply before aggregating.
 

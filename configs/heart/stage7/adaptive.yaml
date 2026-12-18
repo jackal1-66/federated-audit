@@ -1,0 +1,35 @@
+# Stage 7: attacks crafted against robust aggregation, on the setting of
+# configs/heart/stage1/robustness.yaml (Heart pooled and split into 6 clients, Dirichlet alpha
+# 1.0; attackers client0 and client1). The attackers collude and see the honest updates of the
+# round (the papers' threat model).
+# alie: mu - z sigma of the honest updates; the paper's z is 0 for n = 6, m = 1 (no attack) and
+#       0.43 for m = 2, so z = 1 is also run. ipm: -epsilon mu.
+# Defences: the robust rules of stage 1, FLAME (lam 0.001, the paper's image setting) and norm
+# clipping with weak DP (noise 0.005 per coordinate, not tuned; about 1/20 of the clip norm 0.1
+# spread over 14 parameters).
+name: heart-s7-adaptive
+dataset: {name: heart, split: dirichlet, num_clients: 6, alpha: 1.0}
+model: {name: logistic}
+rounds: 40
+local: {steps: 10, batch_size: 16, optimizer: sgd, lr: 0.01}
+eval_every: 40
+device: cpu
+cpu_threads: 1
+seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]  # cheap; DP and attacks vary between seeds
+grid:
+  variants_attack:
+    - {label: none}
+    - {label: alie-1-z1, attack: {kind: alie, z: 1.0, clients: [client0]}}
+    - {label: alie-2, attack: {kind: alie, clients: [client0, client1]}}
+    - {label: alie-2-z1, attack: {kind: alie, z: 1.0, clients: [client0, client1]}}
+    - {label: ipm-2-e0.5, attack: {kind: ipm, epsilon: 0.5, clients: [client0, client1]}}
+    - {label: ipm-2-e4, attack: {kind: ipm, epsilon: 4.0, clients: [client0, client1]}}
+  variants_agg:
+    - {label: fedavg}
+    - {label: median, aggregator: {name: median}}
+    - {label: trimmed-k1, aggregator: {name: trimmed_mean, params: {beta: 0.17}}}
+    - {label: krum, aggregator: {name: krum, params: {f: 1}}}
+    - {label: multikrum, aggregator: {name: krum, params: {f: 1, m: 3}}}
+    - {label: clip, aggregator: {name: norm_clip, params: {max_norm: 0.1}}}
+    - {label: clip-weakdp, aggregator: {name: norm_clip, params: {max_norm: 0.1, noise_std: 0.005}}}
+    - {label: flame, aggregator: {name: flame}}
