@@ -1,5 +1,6 @@
 """Run one configuration with one seed: federated, local-only or centralised."""
 
+import functools
 import time
 from collections.abc import Callable
 from typing import Any
@@ -11,6 +12,7 @@ from torch.utils.data import ConcatDataset
 
 from federated_audit import registry
 from federated_audit.aggregators.base import Aggregator, flatten
+from federated_audit.attacks import adaptive
 from federated_audit.attacks.backdoor import Triggered
 from federated_audit.attacks.malicious import MaliciousClient, poisoned_site
 from federated_audit.config import AttackConfig, EncryptionConfig, ExperimentConfig
@@ -126,7 +128,17 @@ def train_federated(
     clients, privacy = build_clients(cfg, seed, training_sites, data, model_fn, criterion, device)
     aggregator, client_privacy = _aggregator(cfg, len(clients), seed)
     privacy |= client_privacy
-    server = Server(model_fn, aggregator, clients, seed, cfg.clients_per_round)
+    adversary = None
+    if cfg.attack is not None and cfg.attack.kind in adaptive.ADAPTIVE:
+        attack = cfg.attack
+        adversary = functools.partial(
+            adaptive.forge,
+            attackers=set(attack.clients),
+            kind=attack.kind,
+            z=attack.z,
+            epsilon=attack.epsilon,
+        )
+    server = Server(model_fn, aggregator, clients, seed, cfg.clients_per_round, adversary=adversary)
     model = model_fn().to(device)
     log: list[dict[str, Any]] = []
     for r in range(cfg.rounds):
@@ -316,6 +328,10 @@ def _aggregator(
     cfg: ExperimentConfig, num_clients: int, seed: int
 ) -> tuple[Aggregator, dict[str, Any]]:
     """Build the aggregator; client-level DP is calibrated here to the target epsilon."""
+    if cfg.aggregator.name in ("flame", "norm_clip") and "seed" not in cfg.aggregator.params:
+        # their noise follows the run seed like every other source of randomness
+        params = dict(cfg.aggregator.params) | {"seed": derive_seed(seed, cfg.aggregator.name)}
+        return registry.aggregator(cfg.aggregator.model_copy(update={"params": params})), {}
     if cfg.aggregator.name != "dp_fedavg":
         return registry.aggregator(cfg.aggregator), {}
     params = dict(cfg.aggregator.params)

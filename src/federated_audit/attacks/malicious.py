@@ -17,7 +17,9 @@ from federated_audit.data.base import Sample, Site
 from federated_audit.fl.client import Client
 from federated_audit.fl.messages import Message
 
-AttackKind = Literal["label_flip", "sign_flip", "scale", "backdoor"]
+# alie and ipm clients train honestly; their updates are forged at the server
+# (attacks/adaptive.py), where the attackers' knowledge of honest updates is simulated.
+AttackKind = Literal["label_flip", "sign_flip", "scale", "backdoor", "alie", "ipm"]
 
 
 class FlippedLabels(Dataset[Sample]):

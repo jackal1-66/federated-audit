@@ -121,9 +121,19 @@ class GridTable:
     rows: Sequence[str]
     columns: Sequence[str]
     pattern: str  # run name with {row} and {column} placeholders
+    seed_spread: bool = False  # append the standard deviation over seeds to each cell
 
     def runs(self) -> list[str]:
         return [self.pattern.format(row=r, column=c) for r in self.rows for c in self.columns]
+
+    def _cell(self, name: str, resamples: int) -> str:
+        cell = _cell(_intervals(name, self.metric, resamples)[self.aggregate])
+        if not self.seed_spread:
+            return cell
+        per_seed = [
+            records.load(name, s)[0]["final"][self.aggregate][self.metric] for s in _require(name)
+        ]
+        return f"{cell} sd {np.std(per_seed, ddof=1):.3f}"
 
     def render(self, resamples: int) -> str:
         lines = [
@@ -132,12 +142,7 @@ class GridTable:
         ]
         for r in self.rows:
             cells = [
-                _cell(
-                    _intervals(self.pattern.format(row=r, column=c), self.metric, resamples)[
-                        self.aggregate
-                    ]
-                )
-                for c in self.columns
+                self._cell(self.pattern.format(row=r, column=c), resamples) for c in self.columns
             ]
             lines.append(f"| {r} | " + " | ".join(cells) + " |")
         return "\n".join(lines) + "\n"
@@ -215,6 +220,44 @@ class MembershipTable:
                 f"| {label} | {eps} | {loss['auc']:.3f} | {lira['auc']:.3f} | "
                 f"{lira['tpr_at_1pct']:.3f} | {lira['tpr_at_5pct']:.3f} | {bound['auc']:.3f} | "
                 f"{bound['tpr_at_1pct']:.3f} | {bound['tpr_at_5pct']:.3f} |"
+            )
+        return "\n".join(lines) + "\n"
+
+
+@dataclass(frozen=True)
+class AuditTable(MembershipTable):
+    """Proven epsilon next to the epsilon the LiRA attack demonstrates (attacks/audit.py)."""
+
+    def render(self, resamples: int) -> str:
+        del resamples
+        from federated_audit.attacks import audit, membership
+
+        lines = [
+            "| | proven epsilon | delta | LiRA AUC | demonstrated epsilon (heuristic lower "
+            "bound) | TPR lower | FPR upper |",
+            "|---" * 7 + "|",
+        ]
+        for label, name in self.rows:
+            run = paths.runs_dir() / name
+            r = json.loads((run / "membership.json").read_text())
+            data = np.load(run / "membership.npz")
+            phi, member = data["phi"], data["member"]
+            scores = np.concatenate(
+                [membership.lira_scores(phi, member, t) for t in range(r["targets"])]
+            )
+            truth = np.concatenate([member[t] for t in range(r["targets"])])
+            result = audit.epsilon_lower_bound(scores, truth, delta=r["delta"])
+            eps = "inf" if r["epsilon"] == float("inf") else f"{r['epsilon']:.2f}"
+            delta = f"{r['delta']:.1e}" if r["delta"] > 0 else "-"
+            # with no informative threshold the rates belong to an arbitrary one: omit them
+            rates = (
+                f"{result.tpr_lower:.3f} | {result.fpr_upper:.3f}"
+                if result.epsilon_lower > 0
+                else "- | -"
+            )
+            lines.append(
+                f"| {label} | {eps} | {delta} | {r['attacks']['lira']['auc']:.3f} | "
+                f"{result.epsilon_lower:.2f} | {rates} |"
             )
         return "\n".join(lines) + "\n"
 
@@ -347,6 +390,7 @@ Table = (
     | GridTable
     | EfficiencyTable
     | MembershipTable
+    | AuditTable
     | OverheadTable
     | ScalingTable
     | InversionTable

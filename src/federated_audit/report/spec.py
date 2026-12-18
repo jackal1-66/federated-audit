@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 from federated_audit.data import heart
 from federated_audit.report.tables import (
+    AuditTable,
     BackdoorTable,
     EfficiencyTable,
     GridTable,
@@ -20,7 +21,19 @@ _SPREAD = (
     "The interval covers test sampling only; the DP noise makes results vary between seeds, "
     "shown as the standard deviation of the site-macro value over 20 seeds."
 )
+_GRID_SPREAD = "sd: standard deviation of the AUC over seeds (training randomness)."
 DROPOUTS = ["0", "0.1", "0.2", "0.3"]
+ADAPTIVE_ATTACKS = ["none", "alie-1-z1", "alie-2", "alie-2-z1", "ipm-2-e0.5", "ipm-2-e4"]
+DEFENCES = [
+    "fedavg",
+    "median",
+    "trimmed-k1",
+    "krum",
+    "multikrum",
+    "clip",
+    "clip-weakdp",
+    "flame",
+]
 METHODS = [
     "fedavg",
     "fedprox",
@@ -243,6 +256,65 @@ REPORTS: dict[str, Report] = {
         "are indicative. Bonawitz: X25519, ChaCha20, Shamir over GF(2^521 - 1), arithmetic mod "
         "2^64. Threshold CKKS: OpenFHE, ring dimension 16384, 128-bit security.",
         ScalingTable(),
+    ),
+    "heart_adaptive": Report(
+        "Attacks crafted against robust aggregation: Fed-Heart-Disease pooled and split into 6 "
+        "clients as in heart_robustness, attackers client0 (and client1). The attackers collude "
+        "and see the honest updates of each round. alie: mu - z sigma of the honest updates "
+        "(Baruch et al. 2019; their z is 0 for 1 of 6 attackers, i.e. no attack, so only z = 1 "
+        "is run there; 0.43 for 2 of 6); ipm: -epsilon mu (Xie et al. 2019). FLAME: Nguyen et "
+        "al. 2022 with lam = 0.001; clip-weakdp: norm clipping to 0.1 plus Gaussian noise 0.005 "
+        "per coordinate (Sun et al. 2019; not tuned). Test AUC of the global model on the "
+        f"pooled test set, 20 seeds. {_BOOT} {_GRID_SPREAD}",
+        GridTable(
+            "auc",
+            "pooled",
+            ADAPTIVE_ATTACKS,
+            DEFENCES,
+            "heart-s7-adaptive--{row}--{column}",
+            seed_spread=True,
+        ),
+    ),
+    "heart_defences_crude": Report(
+        "The defences FLAME and weak-DP norm clipping against the crude attacks of "
+        "heart_robustness (2 of 6 attackers), same settings as heart_adaptive, 20 seeds. "
+        f"{_BOOT} {_GRID_SPREAD}",
+        GridTable(
+            "auc",
+            "pooled",
+            ["signflip-2", "scale-2", "labelflip-2"],
+            ["clip-weakdp", "flame"],
+            "heart-s7-crude--{row}--{column}",
+            seed_spread=True,
+        ),
+    ),
+    "heart_dp_robust": Report(
+        "Sample-level DP-SGD (epsilon 1, settings of heart_dp_sample) combined with robust "
+        "aggregation on the 6-client split; 2 of 6 attackers. DP noise widens the spread of "
+        "honest updates, which ALIE scales with. Test AUC of the global model on the pooled test "
+        f"set, 20 seeds. {_BOOT} {_GRID_SPREAD}",
+        GridTable(
+            "auc",
+            "pooled",
+            [f"{d}--{a}" for d in ("nodp", "eps1") for a in ("none", "signflip-2", "alie-2-z1")],
+            ["fedavg", "median", "krum", "flame"],
+            "heart-s7-dprobust--{row}--{column}",
+            seed_spread=True,
+        ),
+    ),
+    "heart_membership_audit": Report(
+        "Proven epsilon next to the epsilon the LiRA attack demonstrates (Jagielski et al. "
+        "2020): threshold chosen on half of the 2,960 attacked samples, bound computed on the "
+        "other half with one-sided 95% Clopper-Pearson intervals. Heuristic, not a rigorous "
+        "audit: samples of one model are not independent trials. The membership experiments "
+        "behind it are those of heart_membership.",
+        AuditTable(
+            [(label, f"heart-s2-mia--{label}") for label in MIA_VARIANTS]
+            + [
+                ("mlp-ckks", "heart-s3-mia--mlp-ckks"),
+                ("mlp-ckks-sample-eps8", "heart-s3-mia--mlp-ckks-sample-eps8"),
+            ]
+        ),
     ),
     "isic2019_inversion": Report(
         "Gradient inversion of a single-step client update on Fed-ISIC2019 (64 x 64 crops, "

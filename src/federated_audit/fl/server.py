@@ -37,6 +37,7 @@ class Server:
         seed: int,
         clients_per_round: int | None = None,
         channel: Channel | None = None,
+        adversary: Callable[[list[ClientUpdate]], list[ClientUpdate]] | None = None,
     ) -> None:
         if clients_per_round is not None and not 1 <= clients_per_round <= len(clients):
             raise ValueError(f"clients_per_round must be in [1, {len(clients)}]")
@@ -44,6 +45,9 @@ class Server:
         self.clients = list(clients)
         self.clients_per_round = clients_per_round or len(clients)
         self.channel = channel or Channel()
+        # Simulates colluding attackers who see the round's honest updates and replace their own
+        # (attacks/adaptive.py); None for every other experiment.
+        self.adversary = adversary
         self.state = initial_state(model_fn, seed)
         names = [name for name, _ in model_fn().named_parameters()]
         self.aggregator.setup(self.state, names, len(self.clients))
@@ -69,6 +73,8 @@ class Server:
             updates.append(self._validate(reply, client.name, r))
         if len({frozenset(u.delta) for u in updates}) > 1:
             raise MessageError("clients in one round sent different sets of parameters")
+        if self.adversary is not None:
+            updates = self.adversary(updates)
         self.state = self.aggregator.aggregate(self.state, updates)
         log = RoundLog(r, [c.name for c in chosen])
         self.history.append(log)

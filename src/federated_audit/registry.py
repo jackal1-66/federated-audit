@@ -12,7 +12,7 @@ from federated_audit import paths
 from federated_audit.aggregators.base import Aggregator
 from federated_audit.aggregators.fedavg import FedAvg
 from federated_audit.aggregators.fedopt import FedOpt
-from federated_audit.aggregators.robust import Krum, Median, NormClip, TrimmedMean
+from federated_audit.aggregators.robust import Flame, Krum, Median, NormClip, TrimmedMean
 from federated_audit.aggregators.scaffold import Scaffold
 from federated_audit.config import AggregatorConfig, DatasetConfig, ModelConfig
 from federated_audit.data import dirichlet, heart, isic, synthetic
@@ -45,6 +45,7 @@ _AGGREGATORS: dict[str, Callable[..., Aggregator]] = {
     "trimmed_mean": TrimmedMean,
     "krum": Krum,
     "norm_clip": NormClip,
+    "flame": Flame,
 }
 
 

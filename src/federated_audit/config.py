@@ -59,13 +59,15 @@ class LocalTrainingConfig(_Strict):
 
 
 class AttackConfig(_Strict):
-    kind: Literal["label_flip", "sign_flip", "scale", "backdoor"]
+    kind: Literal["label_flip", "sign_flip", "scale", "backdoor", "alie", "ipm"]
     clients: list[str] = Field(min_length=1)
     scale: float = Field(default=1.0, gt=0)
     target: int = Field(default=0, ge=0)  # backdoor target class
     # share of a backdoor client's data poisoned; 0 poisons nothing (a control that still
     # measures how often the trigger alone yields the target class)
     fraction: float = Field(default=0.5, ge=0, le=1)
+    z: float | None = Field(default=None, ge=0)  # alie: None uses the paper's z_max
+    epsilon: float = Field(default=0.1, gt=0)  # ipm
 
 
 class DistributedDPConfig(_Strict):
@@ -133,6 +135,8 @@ class ExperimentConfig(_Strict):
             raise ValueError("holdout_site is only meaningful in federated mode")
         if self.attack is not None and self.mode != "federated":
             raise ValueError("attacks are only meaningful in federated mode")
+        if self.attack is not None and self.attack.kind in ("alie", "ipm") and self.encryption:
+            raise ValueError("adaptive attacks need the honest updates, hidden by encryption")
         if self.encryption is not None:
             if self.mode != "federated" or self.personalisation != "none":
                 raise ValueError("encryption applies to federated training without personalisation")
