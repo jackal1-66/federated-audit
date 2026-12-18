@@ -15,9 +15,10 @@ src/federated_audit/
   models/           logistic, MLP, small CNN, EfficientNet-B0, LoRA adapters
   fl/               messages (wire format), client, server, local training, losses
   aggregators/      FedAvg, SCAFFOLD, FedOpt, median, trimmed mean, Krum, norm clipping
-  privacy/          DP-SGD, client-level DP-FedAvg, RDP accounting
+  privacy/          DP-SGD, client-level DP-FedAvg, distributed Skellam DP, RDP accounting
   attacks/          malicious clients, backdoor, membership inference, gradient inversion
-  crypto/           CKKS, pairwise-mask SecAgg, Paillier, encrypted FedAvg, overhead benchmark
+  crypto/           CKKS, threshold CKKS, pairwise masking, Bonawitz SecAgg, Shamir, Paillier,
+                    encrypted FedAvg, overhead and scaling benchmarks
   eval/             metrics, evaluation, bootstrap intervals
   report/           tables computed from run records, and which runs make up each table
 ```
@@ -49,6 +50,15 @@ encrypt (CKKS) or mask (SecAgg) it. Only those bytes cross the channel. With CKK
 adds ciphertexts and returns the encrypted sum, which clients decrypt and apply. With SecAgg the
 server learns only the sum and broadcasts the updated model. Aggregators that need to see
 individual updates or the plaintext aggregate are rejected at config validation.
+
+The two schemes that recover dropped clients, `bonawitz` and `threshold-ckks`, run each round
+as a sequence of protocol messages over the same `Channel` (keys, encrypted shares, masked
+inputs or ciphertexts, survivor list, unmasking shares or partial decryptions), and the server
+computes only from what it decoded. A client drops out with probability `dropout` after key
+sharing; survivors send their weight n_k/n as an extra coordinate, so the server forms the
+weighted mean over survivors. Fewer than `threshold` survivors abort the round. With
+`distributed_dp`, `experiment.py` calibrates the Skellam noise once for the run, and each
+client sends integers instead of fixed-point values.
 
 ## Wire format and byte counts (`fl/messages.py`)
 

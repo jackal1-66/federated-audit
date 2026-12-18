@@ -92,9 +92,26 @@ the published DP-SGD tables.
 seeds recovers the masks of clients that drop out. It is secure against a server that colludes
 with fewer than a threshold of clients. Measured: computation and communication cost per user
 and per server, for hundreds of users and vectors of up to 10^5 entries. *Difference:* we
-implement the masking core, without key agreement and with dropout recovery as an option. We test
-the cancellation and the uniformity of a single masked update, and compare its cost with CKKS
-on the same models.
+implement both the masking core and the full semi-honest protocol (X25519, ChaCha20, Shamir
+recovery of dropped clients), not the signatures of the active-adversary version. We test
+cancellation, recovery, the uniformity of a single masked update and that survivors never
+reveal both secrets of a client, train with random dropouts, and measure the cost from 4 to 64
+clients next to CKKS.
+
+**Agarwal, Kairouz & Liu 2021, "The Skellam Mechanism for Differentially Private Federated
+Learning" (NeurIPS).** Integer Skellam noise is closed under summation, so clients can add
+shares inside secure aggregation and the sum carries the full noise; Corollary 3.6 bounds its
+Rényi DP within 1 + O(1/μ) of the Gaussian. Measured: utility on federated EMNIST and
+Stack Overflow under distributed DP. *Difference:* we use their RDP bound and conditional
+rounding (from Kairouz et al. 2021, "The Distributed Discrete Gaussian Mechanism for Federated
+Learning with Secure Aggregation", ICML), calibrate the shares for a dropout threshold, and
+compare the result with central DP-FedAvg on the same hospitals and seeds.
+
+**Mouchet et al. 2021, "Multiparty Homomorphic Encryption from Ring-Learning-with-Errors"
+(PETS).** Threshold and multiparty variants of BFV and CKKS: a joint public key from key
+shares, and collective decryption from partial decryptions. *Difference:* we use OpenFHE's
+implementation with Shamir-shared key shares for dropout recovery, and found that recovery
+gives wrong keys above threshold 5 in OpenFHE 1.6.1.
 
 **Cheon et al. 2017, "Homomorphic Encryption for Arithmetic of Approximate Numbers"
 (ASIACRYPT). CKKS.** RLWE-based scheme in which the encryption noise is part of the
@@ -169,6 +186,7 @@ mutual TLS, per-client ACLs and measured cryptographic and DP protections.
 | Krum, median / trimmed mean | – | – | yes (synthetic splits) | – |
 | DP-SGD, DP-FedAvg, RDP | – | – | – | – |
 | Secure aggregation, CKKS, TenSEAL | – | – | – | yes |
+| Skellam distributed DP, multiparty CKKS | yes (Skellam) | – | – | partly |
 | Li & Micciancio | – | key recovery | – | – |
 | LiRA, Inverting Gradients | – | yes (centralised or single update) | – | – |
 | FLamby | pooled and per-strategy | – | – | – |

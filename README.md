@@ -29,9 +29,15 @@ records by one command.
   AUC 0.729; sample-level DP-SGD at ε = 8 brings it to 0.507 (chance), although the ε = 8
   guarantee allows an almost perfect attack (AUC bound 0.9997). The logistic model shows no
   measurable leakage even without DP, and is also the more accurate model.
-- **Client-level DP is expensive with four hospitals**: site-macro AUC falls from 0.839 to 0.714
-  at ε = 1, because the noise is divided among only four clients and there is no amplification
-  by sampling.
+- **Client-level DP is expensive with four hospitals**: site-macro AUC falls from 0.840 to 0.792
+  at ε = 8 and 0.562 at ε = 1 (mean of 20 seeds), because the noise is divided among only four
+  clients and there is no amplification by sampling. Its results vary strongly between seeds
+  (standard deviation 0.15 at ε = 1), so we report 20 seeds and the spread.
+- **The server need not be trusted, at a small price.** With distributed noise inside secure
+  aggregation (Skellam shares, Bonawitz et al. protocol), client-level DP matches the
+  trusted-server version within seed noise (0.788 vs 0.792 at ε = 8). Tolerating one dropout out
+  of four costs 4/3 of the noise variance (0.779). Secure aggregation survives 30% random
+  dropouts at a cost of 0.004 AUC.
 - **Encryption hides updates, not what the model reveals, and removes robustness.** CKKS-trained
   models match plaintext FedAvg to four decimals, and membership inference against them is
   unchanged (LiRA AUC 0.733 vs 0.729). Median and Krum cannot run on ciphertexts; client-side
@@ -48,29 +54,31 @@ Requires Python 3.12 and [uv](https://docs.astral.sh/uv/).
 git clone <this repository> && cd federated-audit
 uv sync --extra cu126      # CUDA 12 GPU (kernels include sm_70, e.g. V100)
 # or: uv sync --extra cpu  # CPU only
-# optional extras: flamby (dataset scripts), deploy (MQTT), flower, paillier (GPL-3.0)
+# optional extras: flamby (dataset scripts), deploy (MQTT), flower, threshold (OpenFHE),
+# paillier (GPL-3.0)
 export FEDERATED_AUDIT_HOME=/path/with/space   # datasets, run records, caches
 ```
 
 Dependencies are pinned in `uv.lock`. Data, checkpoints and run records are written under
 `FEDERATED_AUDIT_HOME` (default `~/.local/share/federated-audit`), never into the repository.
 
-## Quick start: Fed-Heart-Disease on CPU (about 5 minutes on 8 cores)
+## Quick start: Fed-Heart-Disease on CPU (about 4 minutes on 8 cores)
 
 ```bash
 uv run federated-audit prepare heart
 for c in configs/heart/{fedavg,local,centralised}.yaml configs/heart/fedavg-loso-*.yaml \
          configs/heart/stage1/{methods-natural,methods-alpha,robustness}.yaml \
-         configs/heart/stage2/{dp-sample,dp-client}.yaml configs/heart/stage3/secure.yaml; do
+         configs/heart/stage2/{dp-sample,dp-client}.yaml configs/heart/stage3/secure.yaml \
+         configs/heart/stage6/dp-distributed.yaml; do
   uv run federated-audit run "$c" --jobs 8
 done
 uv run federated-audit report
 ```
 
-This trains 129 runs (3 seeds each) and regenerates the Heart tables in `results/`; on our
-machine the runs took 4 min 54 s and reproduced the committed tables byte for byte. On a
-second machine with a different CPU, every table from the logistic model was again identical;
-results for the 256-unit MLP (`heart_dp_mlp.md` and the MLP rows of the membership tables)
+This trains 712 runs (3 seeds per setting; 20 for the DP settings whose results vary between
+seeds) and regenerates the Heart tables in `results/`; on our machine the runs took 3 min 33 s
+and reproduced the committed tables byte for byte. On a second machine with a different CPU,
+every table from the logistic model was again identical; results for the 256-unit MLP (`heart_dp_mlp.md` and the MLP rows of the membership tables)
 differ in the third decimal, from floating-point differences between CPUs.
 Membership inference (`federated-audit membership configs/heart/stage2/membership.yaml`) trains
 32 models per variant and takes longer. Fed-ISIC2019 needs a GPU:
@@ -79,7 +87,9 @@ Membership inference (`federated-audit membership configs/heart/stage2/membershi
 ## Results
 
 Intervals are 95% bootstrap intervals over test samples (resampled within each site), averaged
-over 3 seeds. Full tables, with every site, are in `results/`.
+over 3 seeds. Client-level DP and the DP-trained MLP use 20 seeds, because their noise makes
+results vary between seeds far more than the interval shows; their tables also give the
+standard deviation over seeds. Full tables, with every site, are in `results/`.
 
 ### Aggregation and robustness
 
@@ -122,11 +132,11 @@ can reach under the guarantee ([`heart_membership.md`](results/heart_membership.
 
 | ε | sample-level DP-SGD, AUC | client-level DP-FedAvg, AUC | LiRA AUC, logistic (sample-level) | LiRA AUC, overfitting MLP (sample-level) | bound on attack AUC |
 |---|---|---|---|---|---|
-| ∞ | 0.839 | 0.839 | 0.512 | 0.729 | 1.000 |
-| 8 | 0.838 | 0.837 | 0.497 | 0.507 | 1.000 |
-| 4 | 0.839 | 0.818 | 0.497 | – | 0.982 |
-| 2 | 0.838 | 0.763 | 0.499 | – | 0.882 |
-| 1 | 0.831 | 0.714 | 0.500 | 0.497 | 0.733 |
+| ∞ | 0.839 | 0.840 | 0.512 | 0.729 | 1.000 |
+| 8 | 0.838 | 0.792 (sd 0.04) | 0.497 | 0.507 | 1.000 |
+| 4 | 0.839 | 0.728 (sd 0.09) | 0.497 | – | 0.982 |
+| 2 | 0.838 | 0.625 (sd 0.14) | 0.499 | – | 0.882 |
+| 1 | 0.831 | 0.562 (sd 0.15) | 0.500 | 0.497 | 0.733 |
 
 What the guarantees cover: sample-level DP protects one patient's record (δ = 1/(10 n) per site,
 RDP accounting over all local steps); the server need not be trusted. Client-level DP protects a
@@ -135,6 +145,34 @@ whole hospital's data (δ = 1e-5); the server must be trusted to add the noise. 
 
 ![Utility per hospital vs epsilon](results/figures/dp_utility.png)
 ![Membership leakage vs the DP bound](results/figures/membership.png)
+
+### Secure aggregation without a trusted server
+
+Three mechanisms remove trust from the server
+([`heart_dropout.md`](results/heart_dropout.md),
+[`heart_dp_distributed.md`](results/heart_dp_distributed.md),
+[`secure_scaling.md`](results/secure_scaling.md)):
+
+- **Bonawitz et al. secure aggregation** with t-of-n recovery of clients that drop out after
+  sharing keys. On Heart with t = 3 of 4, random dropouts of 10%, 20% and 30% per client and
+  round give site-macro AUC 0.839, 0.837 and 0.835 (no dropouts: 0.839, identical to plaintext
+  FedAvg); rounds with fewer than 3 survivors abort.
+- **Distributed client-level DP**: every client adds a Skellam noise share inside secure
+  aggregation, so the server sees only the noisy sum.
+- **Threshold CKKS** (OpenFHE): no single client can decrypt, and t clients can stand in for a
+  dropped one. It gives the same models as Bonawitz under the same dropouts, but costs about
+  2 MB per client per round even for a 5,000-parameter model.
+
+| ε | central DP-FedAvg (trusted server) | distributed, calibrated for 4 of 4 | distributed, any 3 of 4 | distributed, 3 of 4, 10% dropouts |
+|---|---|---|---|---|
+| 8 | 0.792 | 0.788 | 0.779 | 0.770 |
+| 4 | 0.728 | 0.709 | 0.694 | 0.687 |
+| 2 | 0.625 | 0.629 | 0.580 | 0.611 |
+| 1 | 0.562 | 0.589 | 0.559 | 0.547 |
+
+Site-macro AUC, mean of 20 seeds (standard deviation 0.04 to 0.17). Bonawitz costs about
+44 kB per client per round for the Heart MLP and 1.4 MB for EfficientNet-B0 LoRA adapters
+(171,008 values); with 64 clients and 6 dropouts the server needs 0.4 s for the adapters.
 
 ### Gradient inversion of client updates
 
@@ -193,6 +231,7 @@ uv run federated-audit run <config> [--jobs N]     # every grid variant and seed
 uv run federated-audit tune <config>               # validation-only tuning grids
 uv run federated-audit membership <config>         # shadow models and membership attacks
 uv run federated-audit he-bench                    # encryption overhead
+uv run federated-audit scaling-bench               # dropout-tolerant secure aggregation vs clients
 uv run federated-audit inversion                   # gradient inversion on ISIC updates
 uv run federated-audit serve | join <config>       # deployment over MQTT (see docs/deployment.md)
 uv run federated-audit flower <config>             # the same aggregators inside Flower
@@ -212,8 +251,9 @@ Configs are in `configs/`; each states where its hyper-parameters came from.
   to other hospitals, tasks or models.
 - **Attacks are simple.** Our malicious clients are easy to detect, so robustness results are an
   upper bound; membership and inversion attacks are strong but specific attacks, not worst cases.
-- **TenSEAL parameters are not audited**; the secure-aggregation and DP code makes simplifications
-  listed in [`docs/threat_model.md`](docs/threat_model.md) and is not fit for deployment.
+- **TenSEAL and OpenFHE parameters are not audited**; secure aggregation assumes a semi-honest
+  server, distributed DP assumes honest clients, and the code makes further simplifications
+  listed in [`docs/threat_model.md`](docs/threat_model.md). It is not fit for deployment.
 - Hyper-parameters for label-skew experiments were tuned on the natural split only.
 
 ## Extending
@@ -235,7 +275,8 @@ model, aggregator or attack, and [`CONTRIBUTING.md`](CONTRIBUTING.md) for the ch
 - Splits and preprocessing follow FLamby (Ogier du Terrail et al. 2022, MIT licence); the ISIC
   split file is fetched from FLamby at a pinned commit.
 - Code: MIT licence (see `LICENSE`). Dependencies: PyTorch (Apache-2.0, BSD and others), TenSEAL
-  (Apache-2.0) and Microsoft SEAL (MIT), Opacus (Apache-2.0), scikit-learn, SciPy, NumPy (BSD).
+  (Apache-2.0) and Microsoft SEAL (MIT), Opacus (Apache-2.0), cryptography (Apache-2.0 or BSD),
+  scikit-learn, SciPy, NumPy (BSD); OpenFHE (BSD-2-Clause) with the optional `threshold` extra.
   python-paillier (GPL-3.0) is only installed with the optional `paillier` extra, for the
   overhead comparison.
 

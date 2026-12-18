@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- Secure aggregation that tolerates dropouts: the semi-honest protocol of Bonawitz et al.
+  (X25519, ChaCha20, ChaCha20-Poly1305, Shamir t-of-n) as encryption scheme `bonawitz`, with
+  per-round client dropouts (`dropout`, `threshold`).
+- Client-level DP without a trusted server: distributed Skellam noise inside Bonawitz secure
+  aggregation (`distributed_dp`), calibrated with the RDP bound of Agarwal et al. 2021.
+- Threshold CKKS with OpenFHE (optional extra `threshold`): joint public key, partial
+  decryptions fused by the server, recovery of dropped clients' key shares (up to threshold 5,
+  an OpenFHE limitation documented by a test).
+- `scaling-bench`: cost per client and on the server from 4 to 64 clients.
+- New results: `heart_dropout`, `heart_dp_distributed`, `secure_scaling`.
+- Correction: client-level DP-FedAvg and the DP-trained MLP now use 20 seeds. With 3 seeds the
+  reported means were optimistic (site-macro AUC at ε = 1: 0.714 reported, 0.562 over 20
+  seeds), because the bootstrap interval covers test sampling but not the DP noise, which varies
+  strongly between seeds. Those tables now show the standard deviation over seeds.
+- Dependencies: `cryptography`; OpenFHE (BSD-2-Clause) as an optional extra.
+
 - Sample-level DP: the default δ is now 1/(10 n) per site instead of 1/n, so that a mechanism
   releasing one whole record no longer satisfies the guarantee. Sample-level DP and membership
   results regenerated; conclusions unchanged, bounds tighter (attack AUC bound at ε = 1:
