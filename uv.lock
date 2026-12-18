@@ -558,6 +558,7 @@ name = "federated-audit"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "cryptography" },
     { name = "matplotlib" },
     { name = "numpy" },
     { name = "opacus" },
@@ -593,10 +594,14 @@ flower = [
 paillier = [
     { name = "phe" },
 ]
+threshold = [
+    { name = "openfhe" },
+]
 
 [package.dev-dependencies]
 dev = [
     { name = "mypy" },
+    { name = "openfhe" },
     { name = "paho-mqtt" },
     { name = "pandas-stubs" },
     { name = "phe" },
@@ -611,11 +616,13 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "cryptography", specifier = ">=44" },
     { name = "flamby", extras = ["heart", "isic2019"], marker = "extra == 'flamby'", git = "https://github.com/owkin/FLamby?rev=edacf54d5211520583b0133d55ac39b6fda8324b" },
     { name = "flwr", extras = ["simulation"], marker = "extra == 'flower'", specifier = ">=1.20" },
     { name = "matplotlib", specifier = ">=3.9" },
     { name = "numpy", specifier = ">=2.0" },
     { name = "opacus", specifier = ">=1.6" },
+    { name = "openfhe", marker = "extra == 'threshold'", specifier = ">=1.4" },
     { name = "paho-mqtt", marker = "extra == 'deploy'", specifier = ">=2.1" },
     { name = "pandas", specifier = ">=2.2" },
     { name = "phe", marker = "extra == 'paillier'", specifier = ">=1.5" },
@@ -630,11 +637,12 @@ requires-dist = [
     { name = "torchvision", marker = "extra == 'cpu'", specifier = "==0.29.1", index = "https://download.pytorch.org/whl/cpu", conflict = { package = "federated-audit", extra = "cpu" } },
     { name = "torchvision", marker = "extra == 'cu126'", specifier = "==0.29.1", index = "https://download.pytorch.org/whl/cu126", conflict = { package = "federated-audit", extra = "cu126" } },
 ]
-provides-extras = ["cpu", "cu126", "flamby", "paillier", "deploy", "flower"]
+provides-extras = ["cpu", "cu126", "flamby", "paillier", "deploy", "flower", "threshold"]
 
 [package.metadata.requires-dev]
 dev = [
     { name = "mypy", specifier = ">=1.13" },
+    { name = "openfhe", specifier = ">=1.4" },
     { name = "paho-mqtt", specifier = ">=2.1" },
     { name = "pandas-stubs", specifier = ">=2.2" },
     { name = "phe", specifier = ">=1.5" },
@@ -1636,6 +1644,17 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/a0/fb/2a03c688595f0c1541c31fe5a767072102f7bed82e3122e9348723c347fb/opencv_python_headless-5.1.0.95-cp37-abi3-win32.whl", hash = "sha256:3d57365e8050a968a60095fa78a108f765b094914f5ad863c45ff5cef8844069", size = 37076072, upload-time = "2026-11-17T14:37:37.864Z" },
     { url = "https://files.pythonhosted.org/packages/26/d1/a52c8d8e1cecf86725930170dfba1c7c1f59674ac8f131e96583aa41433d/opencv_python_headless-5.1.0.95-cp37-abi3-win_amd64.whl", hash = "sha256:2fd11ce2e88feb28869ad5762a31546ce0062e7c55c130c425ccd3918a19e4fa", size = 47789463, upload-time = "2026-11-17T14:37:33.153Z" },
     { url = "https://files.pythonhosted.org/packages/a5/72/0af4755ec5ea9fd7d478900405193f6e2d895383f26a31875e7fc7d22a12/opencv_python_headless-5.1.0.95-cp37-abi3-win_arm64.whl", hash = "sha256:a508c7c30815ccb5990d15427daf1397e33c850d8aab6efc3a5eaff035bebc80", size = 15631616, upload-time = "2026-11-17T14:37:27.735Z" },
+]
+
+[[package]]
+name = "openfhe"
+version = "1.6.1.0.24.4"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "numpy" },
+]
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/85/5a/3b0672fb55f0c3848a46c940e884b517f9472aa548d93ea05799740800ef/openfhe-1.6.1.0.24.4-py3-none-any.whl", hash = "sha256:8fcd65a0862d6640a255408b55a0df639790bac2cce2aec5f7df810b53af043a", size = 5069048, upload-time = "2026-10-27T23:53:03.139Z" },
 ]
 
 [[package]]

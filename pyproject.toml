@@ -23,6 +23,7 @@ dependencies = [
     "opacus>=1.6",
     "tenseal>=0.3.18",
     "pillow>=10.4",
+    "cryptography>=44",  # X25519, HKDF, ChaCha20 for secure aggregation
 ]
 
 [project.optional-dependencies]
@@ -32,6 +33,7 @@ flamby = ["flamby[heart,isic2019]"]
 paillier = ["phe>=1.5"]  # GPL-3.0; only for the Paillier overhead comparison
 deploy = ["paho-mqtt>=2.1"]  # MQTT deployment (EPL-2.0 / EDL-1.0)
 flower = ["flwr[simulation]>=1.20"]  # comparison with Flower (Apache-2.0)
+threshold = ["openfhe>=1.4"]  # threshold CKKS (BSD-2-Clause)
 
 [project.scripts]
 federated-audit = "federated_audit.cli:main"
@@ -49,6 +51,7 @@ dev = [
     "scikit-image>=0.24",
     "phe>=1.5",
     "paho-mqtt>=2.1",
+    "openfhe>=1.4",
 ]
 
 [tool.uv]
@@ -97,7 +100,7 @@ mypy_path = "src"
 packages = ["federated_audit"]
 
 [[tool.mypy.overrides]]
-module = ["tenseal.*", "phe.*", "flamby.*", "opacus.*", "sklearn.*", "torchvision.*"]
+module = ["tenseal.*", "openfhe.*", "phe.*", "flamby.*", "opacus.*", "sklearn.*", "torchvision.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
