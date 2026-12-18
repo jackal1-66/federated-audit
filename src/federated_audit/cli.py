@@ -130,6 +130,30 @@ def _he_bench(args: argparse.Namespace) -> int:
     return 0
 
 
+def _scaling_bench(args: argparse.Namespace) -> int:
+    import json
+
+    from federated_audit import records
+    from federated_audit.crypto import benchmark
+
+    vectors = benchmark.model_vectors()
+    lengths = {m: vectors[m] for m in ("mlp (heart)", "efficientnet-b0, lora r=4")}
+    rows = benchmark.scaling(
+        args.clients, lengths, {"mlp (heart)": vectors["mlp (heart)"]} if args.threshold else {}
+    )
+    out = paths.runs_dir() / "secure_scaling.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps({"rows": rows, "provenance": records.provenance()}, indent=1))
+    for r in rows:
+        print(
+            f"{r['scheme']:15s} {r['model']:26s} n={r['clients']:3d} dropped={r['dropped']:2d} "
+            f"{r['bytes_per_client'] / 1e6:9.3f} MB/client {r['client_s']:8.3f} s client "
+            f"{r['server_s']:8.3f} s server"
+        )
+    print(f"written to {out}")
+    return 0
+
+
 def _inversion(args: argparse.Namespace) -> int:
     import torch
 
@@ -266,7 +290,9 @@ def _report(args: argparse.Namespace) -> int:
     for name, report in spec.REPORTS.items():
         if args.only and name not in args.only:
             continue
-        if isinstance(report.table, tables.OverheadTable | tables.InversionTable):
+        if isinstance(
+            report.table, tables.OverheadTable | tables.InversionTable | tables.ScalingTable
+        ):
             missing = [] if report.table.available() else ["a benchmark result file"]
         elif isinstance(report.table, tables.MembershipTable):
             missing = sorted(set(report.table.runs()) - set(report.table.available()))
@@ -321,6 +347,13 @@ def main(argv: list[str] | None = None) -> int:
     bench.add_argument("--clients", type=int, default=6)
     bench.add_argument("--workers", type=int, default=16, help="processes for Paillier encryption")
     bench.set_defaults(func=_he_bench)
+
+    scale = sub.add_parser("scaling-bench", help="cost of dropout-tolerant secure aggregation")
+    scale.add_argument("--clients", type=int, nargs="+", default=[4, 8, 16, 32, 64])
+    scale.add_argument(
+        "--no-threshold", dest="threshold", action="store_false", help="skip threshold CKKS"
+    )
+    scale.set_defaults(func=_scaling_bench)
 
     inv = sub.add_parser("inversion", help="gradient inversion of ISIC client updates")
     inv.add_argument("--batch", type=int, nargs="+", default=[1, 4, 16])

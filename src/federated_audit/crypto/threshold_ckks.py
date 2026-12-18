@@ -19,11 +19,15 @@ Each round:
 The server learns the aggregate (as with pairwise masking), unlike the single-key CKKS
 design where clients decrypt. In exchange no client can decrypt another client's update.
 
-Limitations: the recovering party keeps the recovered key share, so after a dropout it holds
-two shares and n - 1 colluding parties suffice instead of n; key shares are distributed in
-process here, where a deployment sends them over authenticated encrypted channels; OpenFHE's
-CKKS noise-flooding decryption (against the attack of Li and Micciancio 2021) applies to
-single-key decryption only, and the multiparty decryption used here adds no flooding noise.
+Limitations:
+- key-share recovery works only up to threshold 5 (``MAX_RECOVERY_THRESHOLD``);
+- the recovering party keeps the recovered key share, so after a dropout it holds two shares
+  and n - 1 colluding parties suffice instead of n;
+- key shares are distributed in process here, where a deployment sends them over
+  authenticated encrypted channels;
+- OpenFHE's CKKS noise-flooding decryption (against the attack of Li and Micciancio 2021)
+  applies to single-key decryption only, and the multiparty decryption used here adds no
+  flooding noise.
 """
 
 from dataclasses import dataclass, field
@@ -39,6 +43,10 @@ except ImportError as error:  # pragma: no cover - optional extra
     ) from error
 
 SHARE_TYPE = "shamir"
+# OpenFHE 1.6.1 (Python package) recovers wrong key shares for thresholds above 5: decryption
+# after a recovery fails for n >= 10 at a majority threshold, whichever parties help, while
+# t <= 5 works (tests/test_threshold_ckks.py). Recovery is refused beyond this limit.
+MAX_RECOVERY_THRESHOLD = 5
 
 
 @dataclass(frozen=True)
@@ -122,6 +130,11 @@ def add(cc: Any, ciphertexts: list[list[bytes]]) -> list[bytes]:
 
 def recover(cc: Any, holder: Party, owner: int, helpers: list[Party], n: int, t: int) -> None:
     """``holder`` reconstructs party ``owner``'s key share from the shares of ``helpers``."""
+    if t > MAX_RECOVERY_THRESHOLD:
+        raise NotImplementedError(
+            f"key-share recovery with threshold {t} > {MAX_RECOVERY_THRESHOLD} gives wrong keys "
+            "in this OpenFHE version"
+        )
     if len(helpers) < t:
         raise ValueError(f"need {t} parties to recover a key share, got {len(helpers)}")
     shares = {h.index + 1: h.held_shares[owner] for h in helpers[:t]}

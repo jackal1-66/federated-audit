@@ -153,3 +153,70 @@ def run(clients: int = 6, paillier_workers: int = 16) -> list[dict[str, Any]]:
         }
     )
     return rows
+
+
+def scaling(
+    clients: list[int], lengths: dict[str, int], threshold_lengths: dict[str, int]
+) -> list[dict[str, Any]]:
+    """Cost of the recovering schemes as the number of clients grows, with no dropouts and
+    with 10% (at least one) of 8 or more clients dropping out after key sharing
+    (t = n // 2 + 1).
+
+    Bytes are all protocol messages of one round (keys, shares, inputs, unmasking or partial
+    decryptions; not the model broadcast) divided by n. Client seconds: one client's
+    masking or encryption plus its partial decryption; server seconds: unmasking or adding
+    and fusing.
+    """
+    from federated_audit.crypto import secure
+    from federated_audit.fl.messages import Channel
+
+    rows: list[dict[str, Any]] = []
+    plans = [("bonawitz", lengths), ("threshold-ckks", threshold_lengths)]
+    for scheme, models in plans:
+        for model, length in models.items():
+            for n in clients:
+                for dropped in sorted({0, max(1, n // 10)} if n >= 8 else {0}):
+                    if dropped and scheme == "threshold-ckks" and n // 2 + 1 > 5:
+                        continue  # OpenFHE key-share recovery is limited to threshold 5
+                    rows.append(_scaling_row(secure, Channel, scheme, model, length, n, dropped))
+    return rows
+
+
+def _scaling_row(
+    secure: Any, channel_type: Any, scheme: str, model: str, length: int, n: int, dropped: int
+) -> dict[str, Any]:
+    t = n // 2 + 1
+    names = [f"c{i}" for i in range(n)]
+    survivors = list(range(dropped, n))
+    rng = np.random.default_rng(0)
+    vectors = {i: np.append(rng.normal(0, 1e-3, length), 1.0 / n) for i in survivors}
+    channel = channel_type()
+    started = time.perf_counter()
+    if scheme == "bonawitz":
+        result, seconds = secure.bonawitz_round(channel, names, 0, t, 0, survivors, vectors)
+        client_s = seconds["encode_seconds_per_client"]
+        server_s = seconds["aggregate_seconds"]
+    else:
+        from federated_audit.crypto import threshold_ckks
+
+        cc = threshold_ckks.context()
+        parties, public_key = threshold_ckks.setup(cc, n, t)
+        fhe = (cc, parties, public_key, 0.0)
+        result, seconds = secure.threshold_round(channel, names, 0, t, survivors, vectors, fhe)
+        client_s = seconds["encode_seconds_per_client"] + seconds["decrypt_seconds_per_client"]
+        server_s = seconds["aggregate_seconds"] + seconds["fuse_seconds"]
+    wall = time.perf_counter() - started
+    expected = np.sum([vectors[i] for i in survivors], axis=0)
+    return {
+        "scheme": scheme,
+        "model": model,
+        "values": length,
+        "clients": n,
+        "threshold": t,
+        "dropped": dropped,
+        "bytes_per_client": channel.total() / n,
+        "client_s": client_s,
+        "server_s": server_s,
+        "round_s": wall,
+        "max_abs_error": float(np.abs(result - expected).max()),
+    }

@@ -177,6 +177,7 @@ def _run_recovering(
 ) -> tuple[State, list[dict[str, Any]], Channel]:
     channel = Channel()
     n = len(clients)
+    names = [c.name for c in clients]
     t = threshold_for(enc, n)
     total = sum(c.num_samples for c in clients)
     state = {k: v.clone() for k, v in initial.items()}
@@ -185,15 +186,20 @@ def _run_recovering(
     if enc.scheme == "threshold-ckks":
         from federated_audit.crypto import threshold_ckks
 
+        if enc.dropout > 0 and t > threshold_ckks.MAX_RECOVERY_THRESHOLD:
+            raise ValueError(
+                f"threshold-ckks recovers dropped clients only up to threshold "
+                f"{threshold_ckks.MAX_RECOVERY_THRESHOLD}; got {t}"
+            )
         started = time.perf_counter()
         cc = threshold_ckks.context()
         parties, public_key = threshold_ckks.setup(cc, n, t)
-        fhe = (threshold_ckks, cc, parties, public_key, time.perf_counter() - started)
+        fhe = (cc, parties, public_key, time.perf_counter() - started)
 
     for r in range(rounds):
         entry: dict[str, Any] = {"round": r, "threshold": t}
         if r == 0 and fhe is not None:
-            entry["setup_seconds"] = fhe[4]
+            entry["setup_seconds"] = fhe[3]
         down = Message("model", r, "server", tensors=pack(state, "model/"))
         for c in clients:
             channel.send(down, c.name, "down")
@@ -224,9 +230,9 @@ def _run_recovering(
             plain[i] = vectors[i]
 
         if enc.scheme == "bonawitz":
-            result, seconds = _bonawitz_round(channel, clients, r, n, t, seed, survivors, vectors)
+            result, seconds = bonawitz_round(channel, names, r, t, seed, survivors, vectors)
         else:
-            result, seconds = _threshold_round(channel, clients, r, n, t, survivors, vectors, fhe)
+            result, seconds = threshold_round(channel, names, r, t, survivors, vectors, fhe)
         entry |= seconds
         if result is None:
             entry["aborted"] = True
@@ -249,11 +255,10 @@ def _run_recovering(
     return state, log, channel
 
 
-def _bonawitz_round(
+def bonawitz_round(
     channel: Channel,
-    clients: list[Client],
+    names: list[str],
     r: int,
-    n: int,
     t: int,
     seed: int,
     survivors: list[int],
@@ -262,7 +267,7 @@ def _bonawitz_round(
     """One round of the protocol over the channel; returns the uint64 sum (or float sum if
     the inputs are floating point) over the survivors, or None if the round aborts."""
     context = f"{seed}|{r}".encode()
-    names = [c.name for c in clients]
+    n = len(names)
     protocol = {i: bonawitz.Client(i, n, t, context) for i in range(n)}
     started = time.perf_counter()
 
@@ -353,19 +358,21 @@ def _bonawitz_round(
     return (bonawitz.decode(total) if floating else total), seconds
 
 
-def _threshold_round(
+def threshold_round(
     channel: Channel,
-    clients: list[Client],
+    names: list[str],
     r: int,
-    n: int,
     t: int,
     survivors: list[int],
     vectors: dict[int, np.ndarray],
     fhe: Any,
 ) -> tuple[np.ndarray | None, dict[str, float]]:
-    """One round of threshold-CKKS aggregation; None if fewer than t clients survive."""
-    module, cc, parties, public_key, _ = fhe
-    names = [c.name for c in clients]
+    """One round of threshold-CKKS aggregation; None if fewer than t clients survive.
+    ``fhe`` is (context, parties, joint public key, setup seconds)."""
+    from federated_audit.crypto import threshold_ckks as module
+
+    cc, parties, public_key, _ = fhe
+    n = len(names)
     seconds: dict[str, float] = {}
     encrypted, encode_seconds = [], []
     for u in survivors:
