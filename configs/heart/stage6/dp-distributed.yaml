@@ -1,0 +1,29 @@
+# Stage 6: client-level DP without a trusted server. Every client clips to 0.03 and adds a
+# Skellam noise share inside Bonawitz secure aggregation; settings as the central DP-FedAvg
+# of configs/heart/stage2/dp-client.yaml (delta = 1e-5, 40 rounds, q = 1).
+# t4: noise calibrated for all 4 survivors (no dropout tolerance; matches central DP).
+# t3: calibrated for any 3 survivors, so with all 4 present the noise variance is 4/3 of
+#     central DP: the price of tolerating one dropout. t3-p0.1 adds 10% dropouts.
+name: heart-s6-ddp
+dataset: {name: heart}
+model: {name: logistic}
+rounds: 40
+local: {steps: 10, batch_size: 16, optimizer: sgd, lr: 0.01}
+seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]  # DP noise varies a lot between seeds
+eval_every: 40
+device: cpu
+cpu_threads: 1
+grid:
+  variants:
+    - {label: t4-eps-8, encryption: {scheme: bonawitz, threshold: 4, distributed_dp: {epsilon: 8.0, max_norm: 0.03}}}
+    - {label: t4-eps-4, encryption: {scheme: bonawitz, threshold: 4, distributed_dp: {epsilon: 4.0, max_norm: 0.03}}}
+    - {label: t4-eps-2, encryption: {scheme: bonawitz, threshold: 4, distributed_dp: {epsilon: 2.0, max_norm: 0.03}}}
+    - {label: t4-eps-1, encryption: {scheme: bonawitz, threshold: 4, distributed_dp: {epsilon: 1.0, max_norm: 0.03}}}
+    - {label: t3-eps-8, encryption: {scheme: bonawitz, threshold: 3, distributed_dp: {epsilon: 8.0, max_norm: 0.03}}}
+    - {label: t3-eps-4, encryption: {scheme: bonawitz, threshold: 3, distributed_dp: {epsilon: 4.0, max_norm: 0.03}}}
+    - {label: t3-eps-2, encryption: {scheme: bonawitz, threshold: 3, distributed_dp: {epsilon: 2.0, max_norm: 0.03}}}
+    - {label: t3-eps-1, encryption: {scheme: bonawitz, threshold: 3, distributed_dp: {epsilon: 1.0, max_norm: 0.03}}}
+    - {label: t3-p0.1-eps-8, encryption: {scheme: bonawitz, threshold: 3, dropout: 0.1, distributed_dp: {epsilon: 8.0, max_norm: 0.03}}}
+    - {label: t3-p0.1-eps-4, encryption: {scheme: bonawitz, threshold: 3, dropout: 0.1, distributed_dp: {epsilon: 4.0, max_norm: 0.03}}}
+    - {label: t3-p0.1-eps-2, encryption: {scheme: bonawitz, threshold: 3, dropout: 0.1, distributed_dp: {epsilon: 2.0, max_norm: 0.03}}}
+    - {label: t3-p0.1-eps-1, encryption: {scheme: bonawitz, threshold: 3, dropout: 0.1, distributed_dp: {epsilon: 1.0, max_norm: 0.03}}}

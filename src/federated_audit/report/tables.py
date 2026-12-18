@@ -84,6 +84,9 @@ def _intervals(name: str, metric: str, resamples: int) -> dict[str, tuple[float,
 class SiteTable:
     metric: str
     rows: Sequence[tuple[str, str]]  # (label, run name)
+    # add the standard deviation of the site-macro metric over seeds, for runs whose
+    # training noise (DP) varies more between seeds than the test-set interval shows
+    seed_spread: bool = False
 
     def runs(self) -> list[str]:
         return [name for _, name in self.rows]
@@ -95,11 +98,18 @@ class SiteTable:
             result = _intervals(name, self.metric, resamples)
             if not sites:
                 sites = [k for k in result if k not in ("site_macro", "pooled")]
+                spread = " site-macro sd over seeds |" if self.seed_spread else ""
                 lines += [
-                    "| | " + " | ".join([*sites, "site-macro", "pooled"]) + " | seeds |",
-                    "|---" * (len(sites) + 4) + "|",
+                    "| | " + " | ".join([*sites, "site-macro", "pooled"]) + f" |{spread} seeds |",
+                    "|---" * (len(sites) + 4 + self.seed_spread) + "|",
                 ]
             cells = [_cell(result[k]) for k in [*sites, "site_macro", "pooled"]]
+            if self.seed_spread:
+                per_seed = [
+                    records.load(name, s)[0]["final"]["site_macro"][self.metric]
+                    for s in _require(name)
+                ]
+                cells.append(f"{np.std(per_seed, ddof=1):.3f}")
             lines.append(f"| {label} | " + " | ".join(cells) + f" | {len(_require(name))} |")
         return "\n".join(lines) + "\n"
 
@@ -238,6 +248,34 @@ class OverheadTable:
         return "\n".join(lines) + "\n"
 
 
+@dataclass(frozen=True)
+class ScalingTable:
+    """Cost of dropout-tolerant secure aggregation from ``runs/secure_scaling.json``."""
+
+    def runs(self) -> list[str]:
+        return []
+
+    def available(self) -> bool:
+        return (paths.runs_dir() / "secure_scaling.json").is_file()
+
+    def render(self, resamples: int) -> str:
+        del resamples
+        data = json.loads((paths.runs_dir() / "secure_scaling.json").read_text())
+        lines = [
+            "| scheme | model | values | clients | t | dropped | bytes per client | client "
+            "| server | max abs error |",
+            "|---" * 10 + "|",
+        ]
+        for r in data["rows"]:
+            lines.append(
+                f"| {r['scheme']} | {r['model']} | {r['values']:,} | {r['clients']} | "
+                f"{r['threshold']} | {r['dropped']} | {_size(round(r['bytes_per_client']))} | "
+                f"{_seconds(r, 'client_s')} | {_seconds(r, 'server_s')} | "
+                f"{r['max_abs_error']:.1e} |"
+            )
+        return "\n".join(lines) + "\n"
+
+
 def _seconds(row: dict[str, Any], key: str) -> str:
     return f"{row[key]:.3f} s" if key in row else "-"
 
@@ -310,6 +348,7 @@ Table = (
     | EfficiencyTable
     | MembershipTable
     | OverheadTable
+    | ScalingTable
     | InversionTable
     | BackdoorTable
 )

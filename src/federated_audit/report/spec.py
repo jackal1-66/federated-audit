@@ -10,11 +10,17 @@ from federated_audit.report.tables import (
     InversionTable,
     MembershipTable,
     OverheadTable,
+    ScalingTable,
     SiteTable,
     Table,
 )
 
 _BOOT = "Mean over seeds, 95% bootstrap interval (resampling test samples within each site)."
+_SPREAD = (
+    "The interval covers test sampling only; the DP noise makes results vary between seeds, "
+    "shown as the standard deviation of the site-macro value over 20 seeds."
+)
+DROPOUTS = ["0", "0.1", "0.2", "0.3"]
 METHODS = [
     "fedavg",
     "fedprox",
@@ -148,8 +154,13 @@ REPORTS: dict[str, Report] = {
     ),
     "heart_dp_client": Report(
         "Fed-Heart-Disease, client-level DP-FedAvg (delta = 1e-5, all 4 clients every round, so "
-        f"no amplification by sampling), test AUC per site. The server must be trusted. {_BOOT}",
-        SiteTable("auc", [(f"epsilon {e}", f"heart-s2-client--eps-{e}") for e in EPSILONS]),
+        f"no amplification by sampling), test AUC per site. The server must be trusted. {_BOOT} "
+        f"{_SPREAD}",
+        SiteTable(
+            "auc",
+            [(f"epsilon {e}", f"heart-s2-client--eps-{e}") for e in EPSILONS],
+            seed_spread=True,
+        ),
     ),
     "heart_membership": Report(
         "Membership inference against the final global model (32 models on random halves of "
@@ -160,8 +171,12 @@ REPORTS: dict[str, Report] = {
     ),
     "heart_dp_mlp": Report(
         "Utility of the overfitting MLP used as the membership positive control, without DP and "
-        f"with sample-level DP-SGD, natural split, test AUC per site. {_BOOT}",
-        SiteTable("auc", [(f"epsilon {e}", f"heart-s2-mlp--eps-{e}") for e in ("inf", "8", "1")]),
+        f"with sample-level DP-SGD, natural split, test AUC per site. {_BOOT} {_SPREAD}",
+        SiteTable(
+            "auc",
+            [(f"epsilon {e}", f"heart-s2-mlp--eps-{e}") for e in ("inf", "8", "1")],
+            seed_spread=True,
+        ),
     ),
     "secure_overhead": Report(
         "Secure-aggregation overhead per client and round with 6 clients: serialised message "
@@ -182,6 +197,52 @@ REPORTS: dict[str, Report] = {
                 ("mlp-ckks-sample-eps8", "heart-s3-mia--mlp-ckks-sample-eps8"),
             ]
         ),
+    ),
+    "heart_dropout": Report(
+        "Fed-Heart-Disease natural split, secure aggregation that tolerates clients dropping out: "
+        "each client drops out with probability p per round after key sharing; rounds with fewer "
+        "than t = 3 of 4 survivors abort and leave the model unchanged; survivors are averaged "
+        f"with their sample weights. Test AUC per site. {_BOOT}",
+        SiteTable(
+            "auc",
+            [("plaintext FedAvg", "heart-s1--fedavg")]
+            + [(f"bonawitz, p = {p}", f"heart-s6-dropout--bonawitz-p{p}") for p in DROPOUTS]
+            + [
+                (f"threshold-ckks, p = {p}", f"heart-s6-dropout--threshold-ckks-p{p}")
+                for p in ("0", "0.2")
+            ],
+        ),
+    ),
+    "heart_dp_distributed": Report(
+        "Fed-Heart-Disease, client-level DP with distributed Skellam noise inside Bonawitz "
+        "secure aggregation (the server need not be trusted) next to central DP-FedAvg (trusted "
+        "server); clip 0.03, delta = 1e-5, 40 rounds. t4: noise calibrated for all 4 clients; "
+        "t3: for any 3 survivors, so with all 4 present the noise variance is 4/3 of central DP; "
+        f"t3, p = 0.1: with 10% dropouts. Test AUC per site. {_BOOT} {_SPREAD}",
+        SiteTable(
+            "auc",
+            [
+                (f"{label}, epsilon {e}", f"{run}-eps-{e}")
+                for e in EPSILONS[1:]
+                for label, run in (
+                    ("central", "heart-s2-client-"),
+                    ("distributed t4", "heart-s6-ddp--t4"),
+                    ("distributed t3", "heart-s6-ddp--t3"),
+                    ("distributed t3, p = 0.1", "heart-s6-ddp--t3-p0.1"),
+                )
+            ],
+            seed_spread=True,
+        ),
+    ),
+    "secure_scaling": Report(
+        "Cost of dropout-tolerant secure aggregation for one round as the number of clients "
+        "grows (t = n // 2 + 1; dropped: clients that leave after key sharing). Bytes: all "
+        "protocol messages (keys, encrypted shares, inputs, unmasking shares or partial "
+        "decryptions; not the model broadcast) divided by n. Client: masking or encryption plus "
+        "partial decryption; server: unmasking, or adding and fusing. One shared CPU node; times "
+        "are indicative. Bonawitz: X25519, ChaCha20, Shamir over GF(2^521 - 1), arithmetic mod "
+        "2^64. Threshold CKKS: OpenFHE, ring dimension 16384, 128-bit security.",
+        ScalingTable(),
     ),
     "isic2019_inversion": Report(
         "Gradient inversion of a single-step client update on Fed-ISIC2019 (64 x 64 crops, "

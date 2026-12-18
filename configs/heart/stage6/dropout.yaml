@@ -1,0 +1,20 @@
+# Stage 6: dropout-tolerant secure aggregation on the natural split, same settings as
+# configs/heart/stage3/secure.yaml (plaintext reference: heart-s1--fedavg). Each client drops
+# out with the given probability per round after key sharing; t = 3 of 4 must survive or the
+# round aborts and the model stays unchanged. Survivors are averaged with their sample weights.
+name: heart-s6-dropout
+dataset: {name: heart}
+model: {name: logistic}
+rounds: 40
+local: {steps: 10, batch_size: 16, optimizer: sgd, lr: 0.01}
+eval_every: 40
+device: cpu
+cpu_threads: 1
+grid:
+  variants:
+    - {label: bonawitz-p0, encryption: {scheme: bonawitz, threshold: 3}}
+    - {label: bonawitz-p0.1, encryption: {scheme: bonawitz, threshold: 3, dropout: 0.1}}
+    - {label: bonawitz-p0.2, encryption: {scheme: bonawitz, threshold: 3, dropout: 0.2}}
+    - {label: bonawitz-p0.3, encryption: {scheme: bonawitz, threshold: 3, dropout: 0.3}}
+    - {label: threshold-ckks-p0, encryption: {scheme: threshold-ckks, threshold: 3}}
+    - {label: threshold-ckks-p0.2, encryption: {scheme: threshold-ckks, threshold: 3, dropout: 0.2}}

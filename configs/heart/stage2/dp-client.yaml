@@ -7,6 +7,7 @@ dataset: {name: heart}
 model: {name: logistic}
 rounds: 40
 local: {steps: 10, batch_size: 16, optimizer: sgd, lr: 0.01}
+seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]  # DP noise varies a lot between seeds
 eval_every: 40
 device: cpu
 cpu_threads: 1
