@@ -4,12 +4,13 @@ import time
 from collections.abc import Callable
 from typing import Any
 
+import numpy as np
 import torch
 from torch import nn
 from torch.utils.data import ConcatDataset
 
 from federated_audit import registry
-from federated_audit.aggregators.base import Aggregator
+from federated_audit.aggregators.base import Aggregator, flatten
 from federated_audit.attacks.backdoor import Triggered
 from federated_audit.attacks.malicious import MaliciousClient, poisoned_site
 from federated_audit.config import AttackConfig, EncryptionConfig, ExperimentConfig
@@ -20,7 +21,7 @@ from federated_audit.eval.evaluate import Predictions, evaluate, pooled, site_ma
 from federated_audit.fl.client import Client
 from federated_audit.fl.server import Server, initial_state
 from federated_audit.fl.training import LocalConfig, train
-from federated_audit.privacy import accounting
+from federated_audit.privacy import accounting, distributed_dp
 from federated_audit.privacy.dp_fedavg import DPFedAvg
 from federated_audit.privacy.dpsgd import DPConfig
 from federated_audit.seeding import derive_seed, generator, seed_everything
@@ -240,16 +241,46 @@ def _federated_secure(
         model.load_state_dict({k: v.to(device) for k, v in state.items()})
         return {"metrics": evaluate(model, data.sites, data.task, device, cfg.data_workers)[0]}
 
-    state, log, _ = secure.run(
-        enc, clients, initial_state(model_fn, seed), cfg.rounds, seed, on_round
-    )
+    initial = initial_state(model_fn, seed)
+    calibration = None
+    if enc.distributed_dp is not None:
+        ddp = enc.distributed_dp
+        threshold = secure.threshold_for(enc, len(clients))
+        calibration = distributed_dp.calibrate(
+            ddp.epsilon,
+            ddp.delta,
+            ddp.max_norm,
+            int(flatten(initial).numel()),
+            threshold,
+            cfg.rounds,
+        )
+        privacy = {
+            "level": "client",
+            "mechanism": "distributed skellam",
+            "server_trusted": False,
+            "assumes": f"at least {threshold} honest survivors per round, none colluding",
+            "noise_multiplier": calibration.noise_multiplier,
+            "sample_rate": 1.0,
+            "rounds": cfg.rounds,
+            "delta": ddp.delta,
+            "epsilon": calibration.epsilon,
+            "noise_randomness": "seeded per run (reproducible); a deployment seeds from the OS",
+        }
+    state, log, _ = secure.run(enc, clients, initial, cfg.rounds, seed, on_round, calibration)
     model.load_state_dict({k: v.to(device) for k, v in state.items()})
     scores, preds = evaluate(model, data.sites, data.task, device, cfg.data_workers)
     final: dict[str, Any] = dict(scores)
-    final["encryption"] = {
-        "scheme": enc.scheme,
-        "max_abs_error": max(e["max_abs_error"] for e in log),
-    }
+    final["encryption"] = {"scheme": enc.scheme}
+    errors = [e["max_abs_error"] for e in log if "max_abs_error" in e]
+    if errors:
+        final["encryption"]["max_abs_error"] = max(errors)
+    if enc.scheme in ("bonawitz", "threshold-ckks"):
+        final["encryption"] |= {
+            "threshold": log[0]["threshold"],
+            "dropout": enc.dropout,
+            "aborted_rounds": sum(1 for e in log if e.get("aborted")),
+            "mean_survivors": float(np.mean([e["survivors"] for e in log])),
+        }
     if privacy:
         final["privacy"] = privacy
     return final, preds, log

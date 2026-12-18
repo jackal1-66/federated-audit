@@ -61,3 +61,54 @@ def test_client_side_clipping_does_not_stop_an_attacker_who_skips_it(
     enc = {"scheme": "ckks", "client_clip": 0.05}
     attacked = run(_config(attack=attack, encryption=enc), 0)[0]
     assert _auc(attacked) < _auc(plaintext) - 0.2
+
+
+def test_bonawitz_without_dropouts_equals_pairwise_masking() -> None:
+    masked = run(_config(encryption={"scheme": "secagg"}), 0)[0]
+    full = run(_config(encryption={"scheme": "bonawitz"}), 0)[0]
+    assert _auc(full) == pytest.approx(_auc(masked), abs=1e-6)
+    assert all(e["max_abs_error"] < 1e-8 for e in full["rounds"])
+    assert full["final"]["encryption"]["threshold"] == 2  # majority of 3
+
+
+def test_bonawitz_recovers_dropouts_and_aborts_below_the_threshold() -> None:
+    enc = {"scheme": "bonawitz", "threshold": 3, "dropout": 0.4}
+    record = run(_config(encryption=enc), 0)[0]
+    rounds = record["rounds"]
+    assert any(e.get("aborted") for e in rounds)
+    assert all(e["survivors"] < 3 for e in rounds if e.get("aborted"))
+    assert all(e["max_abs_error"] < 1e-8 for e in rounds if not e.get("aborted"))
+
+
+def test_threshold_ckks_matches_bonawitz_under_the_same_dropouts() -> None:
+    pytest.importorskip("openfhe")
+    enc = {"dropout": 0.3}
+    a = run(_config(encryption={"scheme": "bonawitz", **enc}), 0)[0]
+    b = run(_config(encryption={"scheme": "threshold-ckks", **enc}), 0)[0]
+    assert [e["survivors"] for e in a["rounds"]] == [e["survivors"] for e in b["rounds"]]
+    assert _auc(a) == pytest.approx(_auc(b), abs=1e-6)
+
+
+def test_distributed_dp_records_an_untrusted_server_guarantee() -> None:
+    enc = {"scheme": "bonawitz", "distributed_dp": {"epsilon": 4.0, "max_norm": 0.5}}
+    record = run(_config(encryption=enc), 0)[0]
+    privacy = record["final"]["privacy"]
+    assert privacy["server_trusted"] is False
+    assert privacy["epsilon"] <= 4.0
+    assert all(e["noise_rms"] > 0 for e in record["rounds"])
+
+
+@pytest.mark.parametrize(
+    ("enc", "match"),
+    [
+        ({"scheme": "ckks", "dropout": 0.1}, "need scheme bonawitz"),
+        ({"scheme": "secagg", "threshold": 2}, "need scheme bonawitz"),
+        (
+            {"scheme": "threshold-ckks", "distributed_dp": {"epsilon": 1, "max_norm": 1}},
+            "distributed_dp needs scheme bonawitz",
+        ),
+    ],
+)
+def test_recovery_options_are_validated(enc: dict[str, object], match: str) -> None:
+    with pytest.raises(ValidationError, match=match):
+        _config(encryption=enc)

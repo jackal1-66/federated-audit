@@ -68,15 +68,43 @@ class AttackConfig(_Strict):
     fraction: float = Field(default=0.5, ge=0, le=1)
 
 
-class EncryptionConfig(_Strict):
-    """Secure aggregation of client updates: CKKS (server adds ciphertexts, clients decrypt)
-    or pairwise masking (server learns only the sum)."""
+class DistributedDPConfig(_Strict):
+    """Client-level DP with distributed Skellam noise inside secure aggregation."""
 
-    scheme: Literal["ckks", "secagg"]
+    epsilon: float = Field(gt=0)
+    delta: float = Field(default=1e-5, gt=0, lt=1)
+    max_norm: float = Field(gt=0)
+
+
+class EncryptionConfig(_Strict):
+    """Secure aggregation of client updates.
+
+    - ckks: single-key CKKS (server adds ciphertexts, clients decrypt).
+    - secagg: pairwise masking without dropout recovery (server learns only the sum).
+    - bonawitz: the full protocol of Bonawitz et al. 2017 with t-of-n dropout recovery,
+      optionally with distributed DP.
+    - threshold-ckks: multiparty CKKS (OpenFHE) with t-of-n recovery of key shares.
+    """
+
+    scheme: Literal["ckks", "secagg", "bonawitz", "threshold-ckks"]
     poly_modulus_degree: int = 8192
     coeff_mod_bit_sizes: list[int] = Field(default_factory=lambda: [60, 40, 60])
     scale_bits: int = Field(default=40, ge=20)
     client_clip: float | None = Field(default=None, gt=0)  # applied by honest clients only
+    threshold: int | None = Field(default=None, ge=2)  # default: majority, n // 2 + 1
+    dropout: float = Field(default=0.0, ge=0, lt=1)  # per client and round, after key sharing
+    distributed_dp: DistributedDPConfig | None = None
+
+    @model_validator(mode="after")
+    def _scheme_options(self) -> "EncryptionConfig":
+        recovers = self.scheme in ("bonawitz", "threshold-ckks")
+        if not recovers and (self.threshold is not None or self.dropout > 0):
+            raise ValueError("threshold and dropout need scheme bonawitz or threshold-ckks")
+        if self.distributed_dp is not None and self.scheme != "bonawitz":
+            raise ValueError("distributed_dp needs scheme bonawitz")
+        if self.distributed_dp is not None and self.client_clip is not None:
+            raise ValueError("distributed_dp clips to its own max_norm; drop client_clip")
+        return self
 
 
 class ExperimentConfig(_Strict):
