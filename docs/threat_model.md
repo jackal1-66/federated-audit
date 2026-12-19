@@ -59,7 +59,11 @@ in the paper. Norm bounding with weak DP (Sun et al. 2019) adds fixed small nois
 without a guarantee. Both measure updates on the trained parameters only: on Fed-ISIC2019 a
 round moves the batch-norm running statistics by L2 ~1300 and the weights by ~10, so a norm
 over the whole state would measure the statistics. The statistics themselves are averaged
-without clipping, so an attacker can still shift them.
+without clipping, so an attacker can still shift them: the ×5 model-replacement attack on ISIC
+leaves negative running variances in the average (74 of 21,008 after one round, under FedAvg as
+well). On ISIC, FLAME brings model replacement down to the control level (attack success 0.130)
+but not plain poisoning (0.792, at a cost in accuracy); clipping with weak DP lowers plain
+poisoning to 0.622 (`results/isic2019_backdoor_defences.md`, one seed).
 
 **Cost:** these rules ignore sample counts, which shifts weight towards small sites. On the
 natural Heart split this costs about 0.01 site-macro AUC and almost doubles the rounds needed to

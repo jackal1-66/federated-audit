@@ -324,6 +324,22 @@ REPORTS: dict[str, Report] = {
         "trials.",
         InversionTable(),
     ),
+    "isic2019_backdoor_defences": Report(
+        "Backdoor defences on the setting of isic2019_backdoor (one seed). FLAME: lam = 0.001; "
+        "clip-weakdp: trained weights clipped to L2 10 (about an honest update) plus noise "
+        "0.0025 per weight, not tuned. Batch-norm statistics are averaged without clipping. "
+        "replace5 with clip-weakdp collapsed to near-chance accuracy (its attack success of 0 "
+        "reflects that, not a defence); the cause is not established. Model replacement leaves "
+        "negative running variances in the averaged statistics under every averaging rule, "
+        "FedAvg included (round 0: 74 of 21,008).",
+        BackdoorTable(
+            [
+                (attack, agg, f"isic2019-s7-backdoor--{attack}--{agg}")
+                for attack in ("poison", "replace5")
+                for agg in ("flame", "clip-weakdp")
+            ]
+        ),
+    ),
     "isic2019_backdoor": Report(
         "Backdoor on Fed-ISIC2019: centre vidir_modern stamps a trigger patch on half of its "
         "training images and relabels them NV (benign nevus); replace5 also scales its update "

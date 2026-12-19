@@ -25,7 +25,11 @@
   update's norm. No committed result changes (they use FedAvg and the median there).
 - Empirical lower bound on ε from membership scores (`attacks/audit.py`), heuristic.
 - New results: `heart_adaptive`, `heart_defences_crude`, `heart_dp_robust`,
-  `heart_membership_audit`.
+  `heart_membership_audit`, `isic2019_backdoor_defences`.
+- Known issue: model replacement (×5) produces negative batch-norm running variances in the
+  average under FedAvg, so the FedAvg model-replacement row of `isic2019_backdoor` comes from a
+  model with partly invalid statistics. Weak-DP clipping under model replacement collapsed to
+  near-chance accuracy; cause not established.
 - Membership results regenerated on this machine: the non-DP MLP rows differ in the third
   decimal (LiRA AUC 0.729 → 0.734; with CKKS 0.733 → 0.730) from floating-point differences
   between machines; the same code at the earlier commit gives the new values here. DP rows are

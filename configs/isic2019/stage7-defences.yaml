@@ -1,0 +1,23 @@
+# Stage 7: backdoor defences on the backdoor setting of configs/isic2019/backdoor.yaml (centre
+# vidir_modern poisons half of its images towards NV; replace5 scales its update by 5).
+# FLAME: lam 0.001, the paper's image-classification value. clip-weakdp (Sun et al. 2019):
+# honest updates move the trained weights by L2 ~10 per round (batch-norm statistics excluded,
+# see aggregators/robust.py), so the bound is 10 and the noise 0.0025 per coordinate (L2 ~5
+# over 4.0 M weights); not tuned. One seed, as in stage 1.
+name: isic2019-s7-backdoor
+dataset: {name: isic2019}
+model: {name: efficientnet}
+mode: federated
+rounds: 9
+local: {steps: 100, batch_size: 64, lr: 0.0005, optimizer: adam}
+seeds: [0]
+eval_every: 9
+device: cuda
+data_workers: 12
+grid:
+  variants_attack:
+    - {label: poison, attack: {kind: backdoor, clients: [vidir_modern], target: 1, fraction: 0.5}}
+    - {label: replace5, attack: {kind: backdoor, clients: [vidir_modern], target: 1, fraction: 0.5, scale: 5.0}}
+  variants:
+    - {label: flame, aggregator: {name: flame}}
+    - {label: clip-weakdp, aggregator: {name: norm_clip, params: {max_norm: 10.0, noise_std: 0.0025}}}
