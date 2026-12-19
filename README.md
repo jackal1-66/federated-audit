@@ -4,7 +4,7 @@ Federated-learning papers and platforms often call their systems "privacy-preser
 "robust" without measuring either. `federated-audit` measures what each standard protection
 actually buys on real multi-hospital medical data, and what it costs. The protections are
 aggregation strategies, differential privacy and homomorphic encryption. On the natural hospital
-splits of Fed-Heart-Disease and Fed-ISIC2019 it reports utility per site, empirical privacy
+splits of Fed-Heart-Disease and Fed-ISIC2019 (and Fed-TCGA-BRCA for survival) it reports utility per site, empirical privacy
 leakage under attack next to the formal guarantee, robustness to malicious clients, and measured
 communication and compute overhead. Every number in this README is regenerated from saved run
 records by one command.
@@ -15,6 +15,10 @@ records by one command.
   lifts Switzerland (30 training patients) from AUC 0.49 alone to 0.93. On Fed-ISIC2019, FedAvg
   with FLamby's settings is below what three of the six centres reach alone (site-macro balanced
   accuracy 0.630 vs 0.666 local, 0.705 pooled).
+- **Personalisation does not beat plain FedAvg where federation already helps everyone.** Ditto
+  lands between local-only training and FedAvg on Fed-Heart-Disease (site-macro AUC 0.792–0.839
+  against 0.839 for FedAvg) and on Fed-TCGA-BRCA (C-index 0.810–0.820 against 0.836), the
+  survival task, where FedAvg matches pooled training (0.825).
 - **Pooled metrics mislead on natural splits.** Pooled AUC ranks patients across hospitals with
   different disease prevalence; it ranks local-only training above FedAvg on Heart although
   FedAvg is at least as good at every hospital. We report per-site and site-macro metrics.
@@ -141,6 +145,27 @@ FLAME stops model replacement (0.130, the control level) but not plain poisoning
 like honest training, and it costs clean accuracy (site-macro balanced accuracy 0.516 against
 0.615 for FedAvg under the same attack). Clipping with weak DP lowers plain poisoning to 0.622
 and model replacement to 0.544, at no cost in accuracy. One seed, untuned defence settings.
+
+### Personalisation and a survival task
+
+Ditto (Li et al. 2021) keeps a personal model on each client, pulled towards the global model
+with weight λ; the shared model is exactly FedAvg's
+([`heart_ditto.md`](results/heart_ditto.md), [`tcga_brca.md`](results/tcga_brca.md)).
+Fed-TCGA-BRCA is breast-cancer survival in 6 regions with a linear Cox model, scored by the
+concordance index (C-index). Learning rates were chosen on validation data; FLamby's 0.1 made
+pooled training unstable (C-index 0.69, seed sd 0.12, against 0.85 at 0.001).
+
+| method | Heart, natural split (site-macro AUC) | Heart, label skew α = 0.1 | TCGA-BRCA (site-macro C-index, 20 seeds) |
+|---|---|---|---|
+| local only | 0.710 | 0.897 | 0.748 |
+| FedAvg | 0.839 | 0.932 | 0.836 |
+| Ditto, λ = 0.1 | 0.792 | 0.900 | 0.820 |
+| Ditto, λ = 1 | 0.839 | 0.921 | 0.810 |
+| centralised | – | – | 0.825 |
+
+On these datasets federation helps every site, so pulling towards the local data only gives
+up some of that help. Validation data could not separate the values of λ on Heart. TCGA's
+Europe and Canada test sets hold 2 and 1 deaths, so their per-region values mean little.
 
 ### Attacks designed against robust aggregation
 
@@ -293,6 +318,7 @@ Flower's own FedAvg agrees to 1.2e-7. See [`docs/deployment.md`](docs/deployment
 ## Reproducing everything
 
 ```bash
+uv run federated-audit prepare tcga_brca           # copies FLamby's table (needs the flamby extra)
 uv run federated-audit run <config> [--jobs N]     # every grid variant and seed in the config
 uv run federated-audit tune <config>               # validation-only tuning grids
 uv run federated-audit membership <config>         # shadow models and membership attacks
@@ -340,6 +366,11 @@ model, aggregator or attack, and [`CONTRIBUTING.md`](CONTRIBUTING.md) for the ch
   https://doi.org/10.1038/sdata.2018.161.
   MSK Dataset: (c) Anonymous; https://arxiv.org/abs/1710.05006; https://arxiv.org/abs/1902.03368.
   Images shown in `results/figures/` are derived from this data under the same licence.
+- **Fed-TCGA-BRCA**: clinical data of The Cancer Genome Atlas breast-cancer cohort, open access
+  through the NCI Genomic Data Commons under the NIH GDC data use policies (no attempt to
+  re-identify patients). The results shown here are in whole or part based upon data generated
+  by the TCGA Research Network: https://www.cancer.gov/tcga. FLamby's preprocessed table is
+  copied from the installed FLamby package.
 - Splits and preprocessing follow FLamby (Ogier du Terrail et al. 2022, MIT licence); the ISIC
   split file is fetched from FLamby at a pinned commit.
 - Code: MIT licence (see `LICENSE`). Dependencies: PyTorch (Apache-2.0, BSD and others), TenSEAL

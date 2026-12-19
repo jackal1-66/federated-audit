@@ -14,7 +14,7 @@ class _Strict(BaseModel):
 
 
 class DatasetConfig(_Strict):
-    name: Literal["heart", "isic2019", "synthetic"]
+    name: Literal["heart", "isic2019", "synthetic", "tcga_brca"]
     split: Literal["natural", "dirichlet"] = "natural"
     alpha: float | None = Field(default=None, gt=0)
     num_clients: int | None = Field(default=None, ge=2)
@@ -121,7 +121,8 @@ class ExperimentConfig(_Strict):
     local: LocalTrainingConfig = LocalTrainingConfig()
     seeds: list[int] = Field(default=[0, 1, 2], min_length=1)
     eval_every: int = Field(default=1, ge=1)
-    personalisation: Literal["none", "batchnorm"] = "none"
+    personalisation: Literal["none", "batchnorm", "ditto"] = "none"
+    ditto_lambda: float | None = Field(default=None, ge=0)  # Ditto's lambda
     attack: AttackConfig | None = None
     encryption: EncryptionConfig | None = None
     holdout_site: str | None = None
@@ -138,6 +139,15 @@ class ExperimentConfig(_Strict):
             raise ValueError("attacks are only meaningful in federated mode")
         if self.attack is not None and self.attack.kind in ("alie", "ipm") and self.encryption:
             raise ValueError("adaptive attacks need the honest updates, hidden by encryption")
+        if self.dataset.name == "tcga_brca":
+            if self.dataset.split != "natural":
+                raise ValueError("label-skew splits need class labels; survival has none")
+            if self.local.dp is not None:
+                raise ValueError("DP-SGD needs per-sample losses; the Cox loss couples a batch")
+            if self.attack is not None and self.attack.kind in ("label_flip", "backdoor"):
+                raise ValueError(f"{self.attack.kind} needs class labels; survival has none")
+        if (self.personalisation == "ditto") != (self.ditto_lambda is not None):
+            raise ValueError("ditto_lambda is required exactly when personalisation is ditto")
         if self.participation is not None and self.clients_per_round is not None:
             raise ValueError("choose clients_per_round (fixed size) or participation (Poisson)")
         sampled = self.participation is not None or self.clients_per_round is not None

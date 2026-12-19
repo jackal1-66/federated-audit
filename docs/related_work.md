@@ -46,6 +46,13 @@ digit datasets, Office-Caltech, DomainNet and a medical (ABIDE) benchmark. *Diff
 it to Fed-ISIC2019, where the centres differ in dermoscopy equipment. We also note that
 per-client BN parameters complicate encrypted aggregation and the client-level DP unit.
 
+**Li et al. 2021, "Ditto: Fair and Robust Federated Learning Through Personalization" (ICML).**
+Each client trains a personal model with a proximal pull (λ/2)‖v − w‖² towards the global model,
+which is trained as usual. It argues personalisation improves fairness and robustness at once.
+Measured: accuracy and its spread across devices on FEMNIST, CelebA and others, under attacks.
+*Difference:* we test it on hospitals where federation helps every site (Heart, TCGA-BRCA) and
+on Fed-ISIC2019, where local training beats FedAvg for half the centres.
+
 ## Byzantine-robust aggregation
 
 **Blanchard et al. 2017, "Machine Learning with Adversaries: Byzantine Tolerant Gradient

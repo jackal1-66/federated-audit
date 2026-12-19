@@ -8,7 +8,8 @@ import torch
 from sklearn.model_selection import train_test_split
 from torch.utils.data import Dataset, Subset
 
-Task = Literal["binary", "multiclass"]
+# survival: targets are (event, time) pairs and the model outputs one risk score
+Task = Literal["binary", "multiclass", "survival"]
 Sample = tuple[torch.Tensor, torch.Tensor]
 
 
@@ -39,6 +40,8 @@ def labels_of(dataset: Dataset[tuple[torch.Tensor, torch.Tensor]]) -> np.ndarray
     """Integer labels of a dataset, in index order."""
     targets = getattr(dataset, "targets", None)
     if isinstance(targets, torch.Tensor):
+        if targets.ndim == 2:  # survival (event, time): the event indicator is the label
+            return targets[:, 0].long().numpy()
         return targets.long().numpy()
     if isinstance(dataset, Subset):
         parent = labels_of(dataset.dataset)

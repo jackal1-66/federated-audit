@@ -33,6 +33,8 @@ class DPConfig:
 
 
 def _targets(y: torch.Tensor, task: Task) -> torch.Tensor:
+    if task == "survival":
+        return y.float()  # (event, time)
     return y.float().unsqueeze(-1) if task == "binary" else y.long()
 
 

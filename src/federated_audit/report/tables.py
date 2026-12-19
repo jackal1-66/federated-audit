@@ -18,6 +18,7 @@ from scipy.stats import rankdata
 from sklearn.metrics import balanced_accuracy_score
 
 from federated_audit import paths, records
+from federated_audit.eval import metrics
 from federated_audit.eval.bootstrap import Metric, site_intervals
 
 
@@ -53,6 +54,7 @@ METRICS: dict[str, Metric] = {
     "accuracy": _accuracy,
     "balanced_accuracy": _balanced_accuracy,
     "brier": _brier,
+    "c_index": metrics.concordance_index,
 }
 
 

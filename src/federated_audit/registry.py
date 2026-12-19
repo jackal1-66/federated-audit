@@ -15,7 +15,7 @@ from federated_audit.aggregators.fedopt import FedOpt
 from federated_audit.aggregators.robust import Flame, Krum, Median, NormClip, TrimmedMean
 from federated_audit.aggregators.scaffold import Scaffold
 from federated_audit.config import AggregatorConfig, DatasetConfig, ModelConfig
-from federated_audit.data import dirichlet, heart, isic, synthetic
+from federated_audit.data import dirichlet, heart, isic, synthetic, tcga_brca
 from federated_audit.data.base import FederatedDataset
 from federated_audit.fl.losses import FocalLoss, default_loss
 from federated_audit.models import tabular, vision
@@ -26,16 +26,22 @@ _DATASETS: dict[str, Callable[[Normalisation], FederatedDataset]] = {
     "heart": lambda norm: heart.load(paths.data_dir() / "heart", norm),
     "synthetic": lambda norm: synthetic.load(),
     "isic2019": lambda norm: isic.load(paths.data_dir() / "isic2019"),
+    "tcga_brca": lambda norm: tcga_brca.load(paths.data_dir() / "tcga_brca"),
 }
 
 # name -> (task, number of classes); lets a server build the model without any data
-DATASET_INFO: dict[str, tuple[Literal["binary", "multiclass"], int]] = {
+DATASET_INFO: dict[str, tuple[Literal["binary", "multiclass", "survival"], int]] = {
     "heart": ("binary", 2),
     "synthetic": ("binary", 2),
     "isic2019": ("multiclass", len(isic.CLASSES)),
+    "tcga_brca": ("survival", 1),
 }
 
-_INPUT_DIMS = {"heart": heart.NUM_FEATURES, "synthetic": synthetic.NUM_FEATURES}
+_INPUT_DIMS = {
+    "heart": heart.NUM_FEATURES,
+    "synthetic": synthetic.NUM_FEATURES,
+    "tcga_brca": tcga_brca.NUM_FEATURES,
+}
 
 _AGGREGATORS: dict[str, Callable[..., Aggregator]] = {
     "fedavg": FedAvg,
@@ -76,9 +82,9 @@ def dataset(
 
 
 def model_fn(cfg: ModelConfig, data: FederatedDataset) -> Callable[[], nn.Module]:
-    outputs = 1 if data.task == "binary" else data.num_classes
+    outputs = data.num_classes if data.task == "multiclass" else 1
     base = data.name.split("-")[0]
-    if cfg.name == "logistic":
+    if cfg.name in ("logistic", "linear"):  # one linear layer; "linear" for Cox models
         return lambda: tabular.logistic(_INPUT_DIMS[base], outputs)
     if cfg.name == "mlp":
         return lambda: tabular.mlp(_INPUT_DIMS[base], cfg.hidden, outputs)

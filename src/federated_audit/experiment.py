@@ -199,6 +199,7 @@ def build_clients(
                     criterion,
                     local_keys,
                     dp=dp_per_client.get(s.name),
+                    ditto_lambda=cfg.ditto_lambda,
                     kind=attack.kind,
                     scale=attack.scale,
                 )
@@ -215,6 +216,7 @@ def build_clients(
                     criterion,
                     local_keys,
                     dp=dp_per_client.get(s.name),
+                    ditto_lambda=cfg.ditto_lambda,
                 )
             )
     return clients, privacy

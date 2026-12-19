@@ -58,6 +58,8 @@ def sample_statistics(
     model: nn.Module, data: FederatedDataset, criterion_kind: Task, device: torch.device
 ) -> tuple[np.ndarray, np.ndarray]:
     """Per-sample (loss, phi) over every site's full data, in the order of ``split_in_out``."""
+    if criterion_kind == "survival":
+        raise ValueError("membership inference is implemented for classification only")
     model.eval()
     losses, phis = [], []
     for site in data.sites:

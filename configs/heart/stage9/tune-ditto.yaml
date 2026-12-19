@@ -1,0 +1,20 @@
+# Stage 9: Ditto's lambda on the natural split, validation data only, local settings as for
+# FedAvg (configs/heart/fedavg.yaml). lambda = 0 trains the personal model without any pull
+# towards the global model.
+name: heart-s9-tune-ditto
+dataset: {name: heart}
+model: {name: logistic}
+rounds: 40
+local: {steps: 10, batch_size: 16, optimizer: sgd, lr: 0.01}
+personalisation: ditto
+validation_fraction: 0.2
+eval_every: 40
+device: cpu
+cpu_threads: 1
+grid:
+  variants:
+    - {label: lam0, ditto_lambda: 0.0}
+    - {label: lam0.01, ditto_lambda: 0.01}
+    - {label: lam0.1, ditto_lambda: 0.1}
+    - {label: lam1, ditto_lambda: 1.0}
+    - {label: lam10, ditto_lambda: 10.0}

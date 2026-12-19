@@ -11,7 +11,8 @@ src/federated_audit/
   experiment.py     one (config, seed): federated, local-only or centralised
   records.py        run records and saved predictions
   cli.py            prepare / run / tune / membership / he-bench / report
-  data/             Fed-Heart-Disease, Fed-ISIC2019, synthetic, Dirichlet re-splitting
+  data/             Fed-Heart-Disease, Fed-ISIC2019, Fed-TCGA-BRCA (survival), synthetic,
+                    Dirichlet re-splitting
   models/           logistic, MLP, small CNN, EfficientNet-B0, LoRA adapters
   fl/               messages (wire format), client, server, local training, losses
   aggregators/      FedAvg, SCAFFOLD, FedOpt, median, trimmed mean, Krum, norm clipping, FLAME
@@ -38,7 +39,11 @@ server: [adversary(updates)] -> aggregator.aggregate(state, updates) -> next sta
 - **Client-side variants** are switched on by what the client receives or how it is configured:
   control variates in the message turn on SCAFFOLD; `local.proximal_mu` turns on FedProx;
   `local.dp` turns on DP-SGD; `personalisation: batchnorm` keeps BatchNorm entries local (FedBN)
-  and never sends them.
+  and never sends them; `personalisation: ditto` keeps a personal model on each client, trained
+  after the shared update and used for evaluation.
+- **Tasks**: binary, multiclass and survival. Survival targets are (event, time) pairs, the
+  model outputs a risk score, the loss is the Cox partial likelihood of the batch and the metric
+  the concordance index. DP-SGD, label-skew splits and label attacks are refused for survival.
 - **Aggregators** implement `aggregate(state, updates)` and may implement `setup` (called once
   with the parameter names) and `broadcast` (extra tensors sent to clients).
 - **Adaptive attacks** (`attacks/adaptive.py`) need the honest updates of the round. The

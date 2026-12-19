@@ -1,0 +1,15 @@
+# FLamby's Fed-TCGA-BRCA benchmark settings (linear Cox model, Adam, batch 8, 100 local steps
+# per round; 5 rounds matches 30 pooled epochs: (866 // 6 // 8) * 30 // 100), except the
+# learning rate: 0.01 chosen on validation data (results/tuning_tune-lr-tcga.md) instead of
+# FLamby's 0.1, which made training unstable.
+name: tcga-fedavg
+dataset: {name: tcga_brca}
+model: {name: linear}
+mode: federated
+aggregator: {name: fedavg}
+rounds: 5
+local: {steps: 100, batch_size: 8, lr: 0.01, optimizer: adam}
+seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]  # cheap; few test events make results noisy
+eval_every: 5
+device: cpu
+cpu_threads: 1

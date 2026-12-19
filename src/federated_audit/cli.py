@@ -1,12 +1,13 @@
 """Command-line entry point.
 
-federated-audit prepare {heart,isic2019}   download and preprocess a dataset
+federated-audit prepare {heart,isic2019,tcga_brca}   download and preprocess a dataset
 federated-audit run <config> [--jobs N]    run every variant and seed, save run records
 federated-audit tune <config> --metric M   run a validation-only grid and rank it
 federated-audit report                     regenerate tables from saved run records
 """
 
 import argparse
+import os
 import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -33,6 +34,12 @@ def _run_one(raw: dict[str, Any], seed: int) -> str:
     return f"{cfg.name} seed={seed}: site-macro {summary} ({record['wall_seconds']:.1f}s)"
 
 
+def _hide_gpu() -> None:
+    # PyTorch's Adam queries the CUDA stream on every step when a GPU is visible, even for CPU
+    # tensors, so each CPU worker would create a CUDA context and fail when the GPU is full.
+    os.environ["CUDA_VISIBLE_DEVICES"] = ""
+
+
 def _run_configs(
     path: Path, seeds: list[int] | None, force: bool, jobs: int, only: list[str] | None = None
 ) -> list[Any]:
@@ -46,11 +53,14 @@ def _run_configs(
                 print(f"{cfg.name} seed={seed}: record exists, skipped (use --force to rerun)")
                 continue
             tasks.append((cfg.model_dump(mode="json"), seed))
+    cpu_only = all(c.device == "cpu" for c in configs)
     if jobs == 1:
+        if cpu_only:
+            _hide_gpu()
         for raw, seed in tasks:
             print(_run_one(raw, seed), flush=True)
     else:
-        with ProcessPoolExecutor(jobs) as pool:
+        with ProcessPoolExecutor(jobs, initializer=_hide_gpu if cpu_only else None) as pool:
             for line in pool.map(_run_one, *zip(*tasks, strict=True)) if tasks else []:
                 print(line, flush=True)
     return configs
@@ -272,11 +282,13 @@ def _deploy_check(args: argparse.Namespace) -> int:
 
 
 def _prepare(args: argparse.Namespace) -> int:
-    from federated_audit.data import heart, isic
+    from federated_audit.data import heart, isic, tcga_brca
 
     target = paths.data_dir() / args.dataset
     if args.dataset == "heart":
         heart.prepare(target)
+    elif args.dataset == "tcga_brca":
+        tcga_brca.prepare(target)
     else:
         isic.prepare(target, workers=args.workers)
     print(f"{args.dataset} ready in {target}")
@@ -389,7 +401,7 @@ def main(argv: list[str] | None = None) -> int:
     check.set_defaults(func=_deploy_check)
 
     prep = sub.add_parser("prepare", help="download and preprocess a dataset")
-    prep.add_argument("dataset", choices=["heart", "isic2019"])
+    prep.add_argument("dataset", choices=["heart", "isic2019", "tcga_brca"])
     prep.add_argument("--workers", type=int, default=16)
     prep.set_defaults(func=_prepare)
 

@@ -210,6 +210,39 @@ REPORTS: dict[str, Report] = {
             seed_spread=True,
         ),
     ),
+    "heart_ditto": Report(
+        "Ditto personalisation (Li et al. 2021) against FedAvg and local-only training on "
+        "Fed-Heart-Disease: the natural split and Dirichlet(alpha) label-skew splits into 4 "
+        "clients. Each client is scored with the model it would use (its personal model under "
+        "Ditto). Validation could not separate the lambdas (tuning_tune-ditto.md). Site-macro "
+        f"test AUC. {_BOOT}",
+        GridTable(
+            "auc",
+            "site_macro",
+            ["natural", "alpha0.1", "alpha0.3", "alpha1", "alpha10"],
+            ["fedavg", "local", "ditto0.1", "ditto1"],
+            "heart-s9-ditto--{row}--{column}",
+        ),
+    ),
+    "tcga_brca": Report(
+        "Fed-TCGA-BRCA (breast-cancer survival, 6 regions), linear Cox model, concordance index "
+        "per region. Learning rates chosen on validation data (tuning_tune-lr-tcga.md). Few "
+        "test events in Europe (2) and Canada (1) make their values close to meaningless; the "
+        "pooled C-index ranks risk scores of different models for local and Ditto rows. "
+        f"{_BOOT} The last column is the standard deviation of the site-macro value over the "
+        "20 seeds (training randomness).",
+        SiteTable(
+            "c_index",
+            [
+                ("local only", "tcga-local"),
+                ("FedAvg", "tcga-fedavg"),
+                ("centralised", "tcga-centralised"),
+                ("Ditto, lambda 0.1", "tcga-ditto--lam0.1"),
+                ("Ditto, lambda 1", "tcga-ditto--lam1"),
+            ],
+            seed_spread=True,
+        ),
+    ),
     "heart_membership": Report(
         "Membership inference against the final global model (32 models on random halves of "
         "every site, 4 attacked with 31 shadows each; 2,960 attacked samples). Bound: the "

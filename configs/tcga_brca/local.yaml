@@ -1,0 +1,11 @@
+# Each region alone, same total number of local steps as federated (5 x 100); lr 0.01 chosen
+# on validation data (results/tuning_tune-lr-tcga.md).
+name: tcga-local
+dataset: {name: tcga_brca}
+model: {name: linear}
+mode: local
+rounds: 5
+local: {steps: 100, batch_size: 8, lr: 0.01, optimizer: adam}
+seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]  # cheap; few test events make results noisy
+device: cpu
+cpu_threads: 1

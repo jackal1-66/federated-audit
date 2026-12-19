@@ -1,0 +1,25 @@
+# Stage 9: Ditto personalisation against FedAvg and local-only training, on the natural split
+# and on Dirichlet(alpha) label-skew splits of the pooled data into 4 clients (as in
+# configs/heart/stage1/methods-alpha.yaml). Validation could not separate the lambdas
+# (results/tuning_tune-ditto.md: 0.848-0.853, seed sd 0.04-0.06), so two are reported.
+# Each client is evaluated with the model it would use: its personal model under Ditto.
+name: heart-s9-ditto
+dataset: {name: heart}
+model: {name: logistic}
+rounds: 40
+local: {steps: 10, batch_size: 16, optimizer: sgd, lr: 0.01}
+eval_every: 40
+device: cpu
+cpu_threads: 1
+grid:
+  variants_split:
+    - {label: natural}
+    - {label: alpha0.1, dataset: {split: dirichlet, num_clients: 4, alpha: 0.1}}
+    - {label: alpha0.3, dataset: {split: dirichlet, num_clients: 4, alpha: 0.3}}
+    - {label: alpha1, dataset: {split: dirichlet, num_clients: 4, alpha: 1.0}}
+    - {label: alpha10, dataset: {split: dirichlet, num_clients: 4, alpha: 10.0}}
+  variants_method:
+    - {label: fedavg}
+    - {label: local, mode: local}
+    - {label: ditto0.1, personalisation: ditto, ditto_lambda: 0.1}
+    - {label: ditto1, personalisation: ditto, ditto_lambda: 1.0}

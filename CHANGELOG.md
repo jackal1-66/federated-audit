@@ -10,6 +10,13 @@
   participants; it is now refused. No committed result used it.
 - Fix: client sampling was silently ignored under encryption; the combination is now refused.
 - New results: `heart_dp_sampling`, `heart_dp_clients`.
+- Ditto personalisation (`personalisation: ditto`, `ditto_lambda`).
+- Fed-TCGA-BRCA: survival task (Cox partial likelihood, concordance index), FLamby's data and
+  split; learning rates chosen on validation data, since FLamby's 0.1 made pooled training
+  unstable.
+- Fix: CPU runs using Adam created a CUDA context in every worker (PyTorch's graph-capture check)
+  and failed when the GPU was full; CPU-only batches now hide the GPU from their workers.
+- New results: `heart_ditto`, `tcga_brca`.
 
 ## 0.2.0 (2026-12-19)
 
