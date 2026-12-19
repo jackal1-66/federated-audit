@@ -59,6 +59,14 @@ def weighted_mean(deltas: Sequence[State], weights: Sequence[float]) -> State:
     return out
 
 
+# Batch-norm statistics are part of the state but are not trained weights.
+STATISTICS = ("running_mean", "running_var", "num_batches_tracked")
+
+
+def is_statistic(key: str) -> bool:
+    return key.endswith(STATISTICS)
+
+
 def flatten(delta: State) -> torch.Tensor:
     """Concatenate the floating-point entries of a delta into one vector (sorted by name)."""
     return torch.cat(

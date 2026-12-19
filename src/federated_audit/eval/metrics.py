@@ -32,6 +32,9 @@ def predict(
     loader = DataLoader(dataset, batch_size=batch_size, shuffle=False, num_workers=num_workers)
     for x, y in loader:
         logits = model(x.to(device))
+        if not torch.isfinite(logits).all():
+            # e.g. negative batch-norm running variances; argmax would turn NaN into class 0
+            raise ValueError("the model produced non-finite outputs")
         prob = torch.sigmoid(logits.squeeze(-1)) if task == "binary" else logits.softmax(-1)
         scores.append(prob.float().cpu().numpy())
         labels.append(y.long().cpu().numpy())

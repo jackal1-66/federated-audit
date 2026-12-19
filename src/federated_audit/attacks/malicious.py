@@ -12,6 +12,7 @@ from typing import Any, Literal
 
 from torch.utils.data import Dataset
 
+from federated_audit.aggregators.base import is_statistic
 from federated_audit.attacks.backdoor import Poisoned
 from federated_audit.data.base import Sample, Site
 from federated_audit.fl.client import Client
@@ -60,8 +61,12 @@ class MaliciousClient(Client):
             self.kind
         )
         if factor is not None and factor != 1.0:
+            # Only trained weights are scaled. Scaling batch-norm statistics as well can imply
+            # negative running variances, which the server rejects as malformed.
             reply.tensors = {
-                k: v * factor if k.startswith("delta/") and v.is_floating_point() else v
+                k: v * factor
+                if k.startswith("delta/") and v.is_floating_point() and not is_statistic(k)
+                else v
                 for k, v in reply.tensors.items()
             }
         return reply

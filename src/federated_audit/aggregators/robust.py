@@ -15,6 +15,7 @@ from federated_audit.aggregators.base import (
     State,
     apply_delta,
     flatten,
+    is_statistic,
     unflatten,
     weighted_mean,
 )
@@ -24,20 +25,16 @@ def _stack(updates: Sequence[ClientUpdate]) -> torch.Tensor:
     return torch.stack([flatten(u.delta) for u in updates])
 
 
-# Batch-norm statistics are part of the state but are not trained weights. They can dominate
-# a delta: on Fed-ISIC2019 with EfficientNet-B0 one round moves the weights by L2 ~10 and the
-# running statistics by ~1300. Rules that measure updates (norms, distances, angles) therefore
-# use the trained parameters only; the statistics are averaged without clipping or noise
-# (noise on a running variance could make it negative).
-_STATISTICS = ("running_mean", "running_var", "num_batches_tracked")
-
-
-def _is_statistic(key: str) -> bool:
-    return key.endswith(_STATISTICS)
+# Batch-norm statistics (base.STATISTICS) can dominate a delta: on Fed-ISIC2019 with
+# EfficientNet-B0 one round moves the weights by L2 ~10 and the running statistics by ~1300.
+# Rules that measure updates (norms, distances, angles) therefore use the trained parameters
+# only; the statistics are averaged without clipping or noise (noise on a running variance
+# could make it negative). Averages of valid variances stay valid; the server rejects updates
+# that imply negative ones.
 
 
 def _weights(delta: State) -> State:
-    return {k: v for k, v in delta.items() if not _is_statistic(k)}
+    return {k: v for k, v in delta.items() if not is_statistic(k)}
 
 
 def _geometry(updates: Sequence[ClientUpdate]) -> torch.Tensor:
@@ -47,7 +44,7 @@ def _geometry(updates: Sequence[ClientUpdate]) -> torch.Tensor:
 
 def _scale_weights(delta: State, scale: float) -> State:
     return {
-        k: v * scale if v.is_floating_point() and not _is_statistic(k) else v
+        k: v * scale if v.is_floating_point() and not is_statistic(k) else v
         for k, v in delta.items()
     }
 
@@ -137,7 +134,7 @@ class NormClip(Aggregator):
 def _add_noise(delta: State, std: float, gen: torch.Generator) -> State:
     return {
         k: v + torch.normal(0.0, std, size=v.shape, generator=gen).to(v.dtype)
-        if v.is_floating_point() and not _is_statistic(k)
+        if v.is_floating_point() and not is_statistic(k)
         else v
         for k, v in delta.items()
     }

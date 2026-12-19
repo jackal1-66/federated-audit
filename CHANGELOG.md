@@ -26,10 +26,14 @@
 - Empirical lower bound on ε from membership scores (`attacks/audit.py`), heuristic.
 - New results: `heart_adaptive`, `heart_defences_crude`, `heart_dp_robust`,
   `heart_membership_audit`, `isic2019_backdoor_defences`.
-- Known issue: model replacement (×5) produces negative batch-norm running variances in the
-  average under FedAvg, so the FedAvg model-replacement row of `isic2019_backdoor` comes from a
-  model with partly invalid statistics. Weak-DP clipping under model replacement collapsed to
-  near-chance accuracy; cause not established.
+- Fix: scaling attacks also scaled batch-norm running statistics, which could make averaged
+  running variances negative; batch norm then produced NaN, and evaluation silently scored NaN
+  outputs as class 0. One run (model replacement against weak-DP clipping) had collapsed this
+  way. Scaling attacks now scale trained weights only, the server rejects updates implying
+  negative running variances, and evaluation fails on non-finite outputs. The four ISIC
+  model-replacement runs were rerun: FedAvg attack success 0.999 → 1.000 (balanced accuracy
+  0.590 → 0.569), median 0.984 → 0.985 (0.626 → 0.630), FLAME unchanged, weak-DP clipping
+  0.544 (0.611). Heart results are unaffected (no batch norm).
 - Membership results regenerated on this machine: the non-DP MLP rows differ in the third
   decimal (LiRA AUC 0.729 → 0.734; with CKKS 0.733 → 0.730) from floating-point differences
   between machines; the same code at the earlier commit gives the new values here. DP rows are

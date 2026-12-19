@@ -130,16 +130,13 @@ of other classes predicted benign; one seed) ([`isic2019_backdoor.md`](results/i
 |---|---|---|---|---|
 | none (trigger only, control) | 0.097 | 0.130 | – | – |
 | poisoning half of one centre's images | 0.824 | 0.923 | 0.792 | 0.622 |
-| poisoning plus model replacement (x5) | 0.999 | 0.984 | 0.130 | (collapsed) |
+| poisoning plus model replacement (x5) | 1.000 | 0.985 | 0.130 | 0.544 |
 
 FLAME and weak DP from [`isic2019_backdoor_defences.md`](results/isic2019_backdoor_defences.md).
 FLAME stops model replacement (0.130, the control level) but not plain poisoning, which looks
 like honest training, and it costs clean accuracy (site-macro balanced accuracy 0.516 against
 0.615 for FedAvg under the same attack). Clipping with weak DP lowers plain poisoning to 0.622
-at no cost; under model replacement that run collapsed to near-chance accuracy (0.199), for a
-reason we have not established. Model replacement also leaves negative running variances in
-the averaged batch-norm statistics, under FedAvg too, so its FedAvg row comes from a model with
-partly invalid statistics. One seed, untuned defence settings.
+and model replacement to 0.544, at no cost in accuracy. One seed, untuned defence settings.
 
 ### Attacks designed against robust aggregation
 

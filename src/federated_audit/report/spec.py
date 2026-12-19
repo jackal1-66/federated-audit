@@ -327,11 +327,8 @@ REPORTS: dict[str, Report] = {
     "isic2019_backdoor_defences": Report(
         "Backdoor defences on the setting of isic2019_backdoor (one seed). FLAME: lam = 0.001; "
         "clip-weakdp: trained weights clipped to L2 10 (about an honest update) plus noise "
-        "0.0025 per weight, not tuned. Batch-norm statistics are averaged without clipping. "
-        "replace5 with clip-weakdp collapsed to near-chance accuracy (its attack success of 0 "
-        "reflects that, not a defence); the cause is not established. Model replacement leaves "
-        "negative running variances in the averaged statistics under every averaging rule, "
-        "FedAvg included (round 0: 74 of 21,008).",
+        "0.0025 per weight, not tuned. Batch-norm statistics are averaged without clipping; "
+        "replace5 scales only the attacker's trained weights.",
         BackdoorTable(
             [
                 (attack, agg, f"isic2019-s7-backdoor--{attack}--{agg}")

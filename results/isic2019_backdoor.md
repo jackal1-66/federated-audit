@@ -6,5 +6,5 @@ Backdoor on Fed-ISIC2019: centre vidir_modern stamps a trigger patch on half of 
 | control | median | 0.130 | 0.636 | 1 |
 | poison | fedavg | 0.824 | 0.615 | 1 |
 | poison | median | 0.923 | 0.646 | 1 |
-| replace5 | fedavg | 0.999 | 0.590 | 1 |
-| replace5 | median | 0.984 | 0.626 | 1 |
+| replace5 | fedavg | 1.000 | 0.569 | 1 |
+| replace5 | median | 0.985 | 0.630 | 1 |

@@ -95,3 +95,22 @@ def test_attack_on_unknown_client_is_rejected() -> None:
 def test_zero_fraction_poisons_nothing() -> None:
     base = TabularDataset(torch.rand(10, 3, 32, 32), torch.zeros(10, dtype=torch.long))
     assert Poisoned(base, target=3, fraction=0.0, seed=0).poisoned == set()
+
+
+def test_scaling_attacks_leave_batch_norm_statistics_alone() -> None:
+    g = torch.Generator().manual_seed(0)
+    data = TabularDataset(torch.randn(30, 4, generator=g), torch.randint(0, 2, (30,), generator=g))
+    site = Site("a", data, data)
+    cfg = LocalConfig(steps=3, batch_size=8, lr=0.1)
+
+    def model_fn() -> torch.nn.Module:
+        return torch.nn.Sequential(torch.nn.BatchNorm1d(4), torch.nn.Linear(4, 1))
+
+    msg = Message("model", 0, "server", tensors=pack(initial_state(model_fn, 0), "model/"))
+    honest = Client(site, model_fn, "binary", cfg, 5, CPU).fit(msg)
+    bad = MaliciousClient(site, model_fn, "binary", cfg, 5, CPU, kind="scale", scale=5.0).fit(msg)
+    for k, v in honest.tensors.items():
+        expected = (
+            v if k.endswith(("running_mean", "running_var", "num_batches_tracked")) else 5 * v
+        )
+        torch.testing.assert_close(bad.tensors[k], expected)

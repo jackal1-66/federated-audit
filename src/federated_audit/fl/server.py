@@ -100,6 +100,10 @@ def validate_update(msg: Message, client: str, r: int, state: State) -> ClientUp
     for name, t in delta.items():
         if t.shape != state[name].shape:
             raise MessageError(f"{client}: wrong shape for {name!r}")
+        # the client's model is state + delta; a negative running variance makes batch norm
+        # divide by the square root of a negative number (NaN outputs)
+        if name.endswith("running_var") and bool(((state[name] + t) < 0).any()):
+            raise MessageError(f"{client}: update implies negative running variances in {name!r}")
     n = msg.meta.get("num_samples")
     if not isinstance(n, int) or isinstance(n, bool) or n <= 0:
         raise MessageError(f"{client} reported an invalid sample count {n!r}")
