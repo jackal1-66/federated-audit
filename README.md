@@ -24,7 +24,9 @@ records by one command.
 - **Robust aggregation stops crude attackers, not subtle ones.** Two sign-flipping clients out of
   six drive FedAvg to AUC 0.298; the coordinate-wise median keeps 0.793. But a backdoor from one
   ISIC centre out of six makes 82% of triggered lesions "benign" under FedAvg (control: 10%),
-  and the median does not help (92%), while clean accuracy barely changes.
+  and the median does not help (92%), while clean accuracy barely changes. FLAME stops model
+  replacement (13%, the control level) but not plain poisoning (79%), which looks like honest
+  training; norm clipping with weak DP lowers both (62% and 54%). One seed each.
 - **Differential privacy gives attacks designed against robust rules room to hide.** ALIE
   (attackers send the honest mean minus z standard deviations) does nothing on Heart without DP:
   honest updates agree so closely that the shift is tiny (every rule 0.80–0.81 at z = 1). With

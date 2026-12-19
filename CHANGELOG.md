@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 (2026-12-19)
+
+Aggregation without a trusted server, attacks designed against robust aggregation, backdoor
+defences, and corrections to earlier results.
+
 
 - Secure aggregation that tolerates dropouts: the semi-honest protocol of Bonawitz et al.
   (X25519, ChaCha20, ChaCha20-Poly1305, Shamir t-of-n) as encryption scheme `bonawitz`, with

@@ -18,7 +18,7 @@ x-node: &node
     context: ..
     dockerfile: deploy/Dockerfile
     network: host  # package downloads use the host's DNS; the running containers stay isolated
-  image: federated-audit:0.1.0
+  image: federated-audit:0.2.0
   cap_add: [NET_ADMIN]
   networks: [fl]
   depends_on: [broker]
