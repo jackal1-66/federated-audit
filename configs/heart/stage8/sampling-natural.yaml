@@ -1,0 +1,26 @@
+# Stage 8: client-level DP-FedAvg with Poisson client sampling on the 4 hospitals: each takes
+# part in each round with probability q = 0.5 (amplification by sampling), for 40 rounds and
+# for 80 (the same expected number of participations per hospital as 40 rounds at q = 1),
+# against q = 1 in configs/heart/stage2/dp-client.yaml. Settings as there (clip 0.03,
+# delta 1e-5).
+name: heart-s8-natural
+dataset: {name: heart}
+model: {name: logistic}
+rounds: 40
+participation: 0.5
+local: {steps: 10, batch_size: 16, optimizer: sgd, lr: 0.01}
+seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]  # DP noise varies a lot between seeds
+eval_every: 40
+device: cpu
+cpu_threads: 1
+grid:
+  variants_rounds:
+    - {label: r40}
+    # same expected participations per hospital as 40 rounds at q = 1
+    - {label: r80, rounds: 80, eval_every: 80}
+  variants:
+    - {label: eps-inf}
+    - {label: eps-8, aggregator: {name: dp_fedavg, params: {epsilon: 8.0, max_norm: 0.03}}}
+    - {label: eps-4, aggregator: {name: dp_fedavg, params: {epsilon: 4.0, max_norm: 0.03}}}
+    - {label: eps-2, aggregator: {name: dp_fedavg, params: {epsilon: 2.0, max_norm: 0.03}}}
+    - {label: eps-1, aggregator: {name: dp_fedavg, params: {epsilon: 1.0, max_norm: 0.03}}}

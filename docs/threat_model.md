@@ -95,8 +95,18 @@ trusted. Every run record stores the resolved parameters (`final.privacy`).
 
 - **Neighbouring datasets:** the federation with or without one hospital's entire data.
 - **Mechanism:** the server clips each update to C, sums them, adds noise zC and averages with
-  equal weights. Accounting runs over rounds with q = clients per round / N. With all 4
-  hospitals in every round, q = 1, so there is no amplification by sampling.
+  equal weights. Accounting runs over rounds with the Poisson sampling rate q
+  (`participation`): each client joins each round independently with probability q, and the
+  noisy sum is divided by the expected number of participants qN, a public constant. Rounds
+  without participants still release noise. Fixed-size sampling (`clients_per_round` < N) is
+  refused, because the accountant's amplification bound assumes Poisson sampling. With all 4
+  hospitals in every round, q = 1 and there is no amplification.
+- **Sampling buys accounting, not utility, with few clients.** At q = 0.5 the noise multiplier
+  roughly halves but so does the divisor qN, so the noise on the averaged update and the
+  utility are unchanged (site-macro AUC 0.566 vs 0.562 at ε = 1); spending the saving on more
+  rounds makes it worse (`results/heart_dp_sampling.md`). What helps is more clients: on Heart
+  re-split into 4, 10, 20 and 30 clients, AUC at ε = 1 rises 0.591, 0.700, 0.763, 0.774
+  (no DP: 0.804; `results/heart_dp_clients.md`).
 - **δ:** 1e-5. δ = 1/N with N = 4 hospitals would allow publishing a whole hospital with
   probability 1/4.
 - **Trust:** the server sees clipped but un-noised updates, so it **must be trusted**. The

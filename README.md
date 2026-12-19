@@ -41,8 +41,10 @@ records by one command.
   accurate model.
 - **Client-level DP is expensive with four hospitals**: site-macro AUC falls from 0.840 to 0.792
   at ε = 8 and 0.562 at ε = 1 (mean of 20 seeds), because the noise is divided among only four
-  clients and there is no amplification by sampling. Its results vary strongly between seeds
-  (standard deviation 0.15 at ε = 1), so we report 20 seeds and the spread.
+  clients. Its results vary strongly between seeds (standard deviation 0.15 at ε = 1), so we
+  report 20 seeds and the spread. Sampling clients does not help at this scale: it lowers the
+  noise multiplier, but the noise on the averaged update stays the same. More clients do: with
+  Heart re-split into 30 clients, AUC at ε = 1 is 0.774 against 0.804 without DP.
 - **The server need not be trusted, at a small price.** With distributed noise inside secure
   aggregation (Skellam shares, Bonawitz et al. protocol), client-level DP matches the
   trusted-server version within seed noise (0.788 vs 0.792 at ε = 8). Tolerating one dropout out
@@ -182,6 +184,19 @@ can reach under the guarantee ([`heart_membership.md`](results/heart_membership.
 | 4 | 0.839 | 0.728 (sd 0.09) | 0.497 | – | 0.982 |
 | 2 | 0.838 | 0.625 (sd 0.14) | 0.499 | – | 0.882 |
 | 1 | 0.831 | 0.562 (sd 0.15) | 0.500 | 0.497 | 0.733 |
+
+Client sampling and the number of clients ([`heart_dp_sampling.md`](results/heart_dp_sampling.md),
+[`heart_dp_clients.md`](results/heart_dp_clients.md)); AUC at ε = 1, 20 seeds:
+
+| setting | q = 1, 40 rounds | q < 1, 40 rounds | q < 1, same expected participations |
+|---|---|---|---|
+| 4 hospitals (site-macro; q = 0.5, 80 rounds) | 0.562 | 0.566 | 0.548 |
+| 20 clients (pooled; q = 0.2, 200 rounds) | 0.763 | 0.757 | 0.702 |
+| 30 clients (pooled; q = 0.2, 200 rounds) | 0.774 | 0.772 | 0.736 |
+
+With 4, 10, 20 and 30 clients (q = 1) the AUC at ε = 1 is 0.591, 0.700, 0.763 and 0.774; without
+DP 0.804. Sampling lowers the noise multiplier z, but the noisy sum is divided by the expected
+number of participants qN, so the noise on the averaged update, zC/(qN), stays about the same.
 
 What the guarantees cover: sample-level DP protects one patient's record (δ = 1/(10 n) per site,
 RDP accounting over all local steps); the server need not be trusted. Client-level DP protects a

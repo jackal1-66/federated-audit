@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- Poisson client sampling (`participation`): each client joins each round independently with
+  probability q. Client-level DP-FedAvg accounts with that rate, divides by the expected number
+  of participants and releases noise in empty rounds.
+- Fix: client-level DP with fixed-size sampling (`clients_per_round` < N) used the accountant's
+  Poisson amplification bound, which does not hold for it, and divided by the actual number of
+  participants; it is now refused. No committed result used it.
+- Fix: client sampling was silently ignored under encryption; the combination is now refused.
+- New results: `heart_dp_sampling`, `heart_dp_clients`.
+
 ## 0.2.0 (2026-12-19)
 
 Aggregation without a trusted server, attacks designed against robust aggregation, backdoor

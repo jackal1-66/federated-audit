@@ -138,7 +138,15 @@ def train_federated(
             z=attack.z,
             epsilon=attack.epsilon,
         )
-    server = Server(model_fn, aggregator, clients, seed, cfg.clients_per_round, adversary=adversary)
+    server = Server(
+        model_fn,
+        aggregator,
+        clients,
+        seed,
+        cfg.clients_per_round,
+        adversary=adversary,
+        participation=cfg.participation,
+    )
     model = model_fn().to(device)
     log: list[dict[str, Any]] = []
     for r in range(cfg.rounds):
@@ -336,9 +344,19 @@ def _aggregator(
         return registry.aggregator(cfg.aggregator), {}
     params = dict(cfg.aggregator.params)
     target, delta = float(params["epsilon"]), float(params.get("delta", 1e-5))
-    rate = (cfg.clients_per_round or num_clients) / num_clients
+    if cfg.clients_per_round is not None and cfg.clients_per_round < num_clients:
+        # the accountant's amplification by sampling holds for Poisson sampling only
+        raise ValueError(
+            "client-level DP with sampling needs participation (Poisson), not clients_per_round"
+        )
+    rate = cfg.participation or 1.0
     z = accounting.noise_multiplier_for(target, delta, rate, cfg.rounds)
-    aggregator = DPFedAvg(float(params["max_norm"]), z, derive_seed(seed, "dp_fedavg"))
+    aggregator = DPFedAvg(
+        float(params["max_norm"]),
+        z,
+        derive_seed(seed, "dp_fedavg"),
+        expected_clients=rate * num_clients if cfg.participation is not None else None,
+    )
     privacy = {
         "level": "client",
         "server_trusted": True,

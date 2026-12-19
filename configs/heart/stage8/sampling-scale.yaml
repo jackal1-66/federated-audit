@@ -1,0 +1,33 @@
+# Stage 8: how client-level DP scales with the number of clients. Heart pooled and re-split
+# into N = 4, 10, 20, 30 clients (Dirichlet alpha 10, mild label skew; 30 is the most that
+# leaves every client 10 training patients), every client every round (q = 1), and for 20 and
+# 30 clients Poisson sampling with q = 0.2, for 40 rounds and for 200 (the same expected
+# number of participations per client as 40 rounds at q = 1). Clip 0.03 and the other
+# settings as in configs/heart/stage2/dp-client.yaml, not re-tuned. Evaluated on the pooled
+# test set.
+name: heart-s8-scale
+dataset: {name: heart, split: dirichlet, alpha: 10.0, num_clients: 4}
+model: {name: logistic}
+rounds: 40
+local: {steps: 10, batch_size: 16, optimizer: sgd, lr: 0.01}
+seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]  # DP noise varies a lot between seeds
+eval_every: 40
+device: cpu
+cpu_threads: 1
+grid:
+  variants_clients:
+    - {label: n4}
+    - {label: n10, dataset: {num_clients: 10}}
+    - {label: n20, dataset: {num_clients: 20}}
+    - {label: n30, dataset: {num_clients: 30}}
+    - {label: n20-q0.2, dataset: {num_clients: 20}, participation: 0.2}
+    - {label: n30-q0.2, dataset: {num_clients: 30}, participation: 0.2}
+    # same expected participations per client as 40 rounds at q = 1
+    - {label: n20-q0.2-r200, dataset: {num_clients: 20}, participation: 0.2, rounds: 200, eval_every: 200}
+    - {label: n30-q0.2-r200, dataset: {num_clients: 30}, participation: 0.2, rounds: 200, eval_every: 200}
+  variants_eps:
+    - {label: eps-inf}
+    - {label: eps-8, aggregator: {name: dp_fedavg, params: {epsilon: 8.0, max_norm: 0.03}}}
+    - {label: eps-4, aggregator: {name: dp_fedavg, params: {epsilon: 4.0, max_norm: 0.03}}}
+    - {label: eps-2, aggregator: {name: dp_fedavg, params: {epsilon: 2.0, max_norm: 0.03}}}
+    - {label: eps-1, aggregator: {name: dp_fedavg, params: {epsilon: 1.0, max_norm: 0.03}}}

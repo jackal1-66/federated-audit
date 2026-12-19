@@ -38,12 +38,20 @@ class Server:
         clients_per_round: int | None = None,
         channel: Channel | None = None,
         adversary: Callable[[list[ClientUpdate]], list[ClientUpdate]] | None = None,
+        participation: float | None = None,
     ) -> None:
         if clients_per_round is not None and not 1 <= clients_per_round <= len(clients):
             raise ValueError(f"clients_per_round must be in [1, {len(clients)}]")
+        if participation is not None and (
+            clients_per_round is not None or not 0 < participation <= 1
+        ):
+            raise ValueError("participation needs 0 < q <= 1 and excludes clients_per_round")
         self.aggregator = aggregator
         self.clients = list(clients)
         self.clients_per_round = clients_per_round or len(clients)
+        # Poisson participation: each client takes part in each round independently with
+        # probability q, the sampling that client-level DP accounting assumes.
+        self.participation = participation
         self.channel = channel or Channel()
         # Simulates colluding attackers who see the round's honest updates and replace their own
         # (attacks/adaptive.py); None for every other experiment.
@@ -55,6 +63,9 @@ class Server:
         self.history: list[RoundLog] = []
 
     def sample(self) -> list[Client]:
+        if self.participation is not None:
+            chosen = self.rng.random(len(self.clients)) < self.participation
+            return [c for c, keep in zip(self.clients, chosen, strict=True) if keep]
         if self.clients_per_round == len(self.clients):
             return list(self.clients)
         idx = self.rng.choice(len(self.clients), self.clients_per_round, replace=False)
@@ -75,7 +86,10 @@ class Server:
             raise MessageError("clients in one round sent different sets of parameters")
         if self.adversary is not None:
             updates = self.adversary(updates)
-        self.state = self.aggregator.aggregate(self.state, updates)
+        # Under Poisson participation a round can be empty. DP aggregators still release a
+        # noisy result (skipping it would reveal that nobody took part); others keep the model.
+        if updates or getattr(self.aggregator, "accepts_empty", False):
+            self.state = self.aggregator.aggregate(self.state, updates)
         log = RoundLog(r, [c.name for c in chosen])
         self.history.append(log)
         return log

@@ -175,6 +175,41 @@ REPORTS: dict[str, Report] = {
             seed_spread=True,
         ),
     ),
+    "heart_dp_sampling": Report(
+        "Fed-Heart-Disease, client-level DP-FedAvg with Poisson client sampling: each hospital "
+        "takes part in each round with probability q; the noisy sum is divided by the expected "
+        "number of participants q N. q = 1 rows are heart_dp_client. With q = 0.5 the noise "
+        "multiplier roughly halves but so does the divisor, so the noise on the averaged update "
+        "is about the same; 80 rounds give each hospital the expected participation of 40 "
+        f"rounds at q = 1. {_BOOT} {_SPREAD}",
+        SiteTable(
+            "auc",
+            [
+                (f"{label}, epsilon {e}", f"{prefix}{e}")
+                for e in EPSILONS
+                for label, prefix in (
+                    ("q = 1, 40 rounds", "heart-s2-client--eps-"),
+                    ("q = 0.5, 40 rounds", "heart-s8-natural--r40--eps-"),
+                    ("q = 0.5, 80 rounds", "heart-s8-natural--r80--eps-"),
+                )
+            ],
+            seed_spread=True,
+        ),
+    ),
+    "heart_dp_clients": Report(
+        "Client-level DP-FedAvg as the number of clients grows: Fed-Heart-Disease pooled and "
+        "re-split into N clients (Dirichlet alpha 10), clip 0.03, 40 rounds unless stated; "
+        "q: Poisson participation rate. Test AUC of the global model on the pooled test set, "
+        f"20 seeds. {_BOOT} {_GRID_SPREAD}",
+        GridTable(
+            "auc",
+            "pooled",
+            ["n4", "n10", "n20", "n30", "n20-q0.2", "n30-q0.2", "n20-q0.2-r200", "n30-q0.2-r200"],
+            [f"eps-{e}" for e in EPSILONS],
+            "heart-s8-scale--{row}--{column}",
+            seed_spread=True,
+        ),
+    ),
     "heart_membership": Report(
         "Membership inference against the final global model (32 models on random halves of "
         "every site, 4 attacked with 31 shadows each; 2,960 attacked samples). Bound: the "

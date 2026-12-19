@@ -96,10 +96,11 @@ Opacus. We also report empirical membership-inference success next to ε rather 
 **McMahan et al. 2018, "Learning Differentially Private Recurrent Language Models" (ICLR).
 DP-FedAvg.** Client-level DP: clip each client's update, add Gaussian noise to the sum at the
 server, and account over client sampling. The privacy unit is a user's entire data. Measured:
-next-word prediction accuracy with millions of users. *Difference:* with 4–6 hospitals there is
-no meaningful client sampling, and the noise is spread over very few contributions. We measure
-how badly utility degrades in that regime and state precisely which neighbouring relation the
-guarantee covers.
+next-word prediction accuracy with millions of users. *Difference:* with 4–6 hospitals the noise is
+spread over very few contributions. We measure how badly utility degrades in that regime, that
+Poisson client sampling does not help there (the noise on the averaged update stays the same),
+and how utility recovers as the number of clients grows; we state precisely which neighbouring
+relation the guarantee covers.
 
 **Mironov 2017, "Rényi Differential Privacy" (CSF).** Defines (α, ε)-RDP, its additive
 composition, and its conversion to (ε, δ)-DP. It is the basis of the accountants in Opacus and

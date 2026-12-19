@@ -116,7 +116,8 @@ class ExperimentConfig(_Strict):
     mode: Literal["federated", "local", "centralised"] = "federated"
     aggregator: AggregatorConfig = AggregatorConfig()
     rounds: int = Field(default=1, ge=1)
-    clients_per_round: int | None = Field(default=None, ge=1)
+    clients_per_round: int | None = Field(default=None, ge=1)  # fixed-size sampling
+    participation: float | None = Field(default=None, gt=0, le=1)  # Poisson sampling, rate q
     local: LocalTrainingConfig = LocalTrainingConfig()
     seeds: list[int] = Field(default=[0, 1, 2], min_length=1)
     eval_every: int = Field(default=1, ge=1)
@@ -137,6 +138,15 @@ class ExperimentConfig(_Strict):
             raise ValueError("attacks are only meaningful in federated mode")
         if self.attack is not None and self.attack.kind in ("alie", "ipm") and self.encryption:
             raise ValueError("adaptive attacks need the honest updates, hidden by encryption")
+        if self.participation is not None and self.clients_per_round is not None:
+            raise ValueError("choose clients_per_round (fixed size) or participation (Poisson)")
+        sampled = self.participation is not None or self.clients_per_round is not None
+        if sampled and self.encryption is not None:
+            raise ValueError("client sampling is not implemented for encrypted aggregation")
+        if self.participation is not None and self.attack and self.attack.kind in ("alie", "ipm"):
+            raise ValueError(
+                "adaptive attacks need every attacker and two honest clients each round"
+            )
         if self.encryption is not None:
             if self.mode != "federated" or self.personalisation != "none":
                 raise ValueError("encryption applies to federated training without personalisation")
