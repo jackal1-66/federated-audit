@@ -17,6 +17,10 @@
 - Fix: CPU runs using Adam created a CUDA context in every worker (PyTorch's graph-capture check)
   and failed when the GPU was full; CPU-only batches now hide the GPU from their workers.
 - New results: `heart_ditto`, `tcga_brca`.
+- ISIC backdoor and backdoor-defence results now over three seeds, with the standard deviation.
+  Seed 0 was the worst case for plain poisoning (FedAvg 0.824; with seeds 1 and 2 the mean is
+  0.612), so two one-seed claims did not hold: weak-DP clipping does not lower plain poisoning,
+  and FLAME's effect on it depends on the seed (0.24 to 0.79).
 
 ## 0.2.0 (2026-12-19)
 

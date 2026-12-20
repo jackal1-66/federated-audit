@@ -364,6 +364,12 @@ class InversionTable:
         return "\n".join(lines) + "\n"
 
 
+def _mean_sd(values: list[float]) -> str:
+    """Mean, with the sample standard deviation over seeds when there is more than one."""
+    mean = f"{np.mean(values):.3f}"
+    return mean if len(values) < 2 else f"{mean} ± {np.std(values, ddof=1):.3f}"
+
+
 @dataclass(frozen=True)
 class BackdoorTable:
     """Attack success rate and clean utility per (attack, aggregator) run."""
@@ -381,9 +387,9 @@ class BackdoorTable:
         ]
         for attack, aggregator, name in self.rows:
             finals = [records.load(name, s)[0]["final"] for s in _require(name)]
-            asr = np.mean([f["attack"]["asr"] for f in finals])
-            acc = np.mean([f["site_macro"]["balanced_accuracy"] for f in finals])
-            lines.append(f"| {attack} | {aggregator} | {asr:.3f} | {acc:.3f} | {len(finals)} |")
+            asr = _mean_sd([f["attack"]["asr"] for f in finals])
+            acc = _mean_sd([f["site_macro"]["balanced_accuracy"] for f in finals])
+            lines.append(f"| {attack} | {aggregator} | {asr} | {acc} | {len(finals)} |")
         return "\n".join(lines) + "\n"
 
 

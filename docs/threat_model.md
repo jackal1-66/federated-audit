@@ -62,9 +62,10 @@ over the whole state would measure the statistics. The statistics themselves are
 without clipping, so an attacker can still shift them within valid values. The server rejects
 any update whose implied model has a negative running variance: batch norm would divide by the
 square root of a negative number, and evaluation fails on the resulting non-finite outputs. On
-ISIC, FLAME brings model replacement down to the control level (attack success 0.130)
-but not plain poisoning (0.792, at a cost in accuracy); clipping with weak DP lowers plain
-poisoning to 0.622 and model replacement to 0.544 (`results/isic2019_backdoor_defences.md`, one seed).
+ISIC (three seeds), FLAME brings model replacement down to the control level (attack success
+0.128) but stops plain poisoning only on some seeds (0.24 to 0.79, against 0.48 to 0.82 under
+FedAvg), at a cost in accuracy; clipping with weak DP halves model replacement (0.513) and leaves
+plain poisoning unchanged (0.595 against 0.612) (`results/isic2019_backdoor_defences.md`).
 
 **Cost:** these rules ignore sample counts, which shifts weight towards small sites. On the
 natural Heart split this costs about 0.01 site-macro AUC and almost doubles the rounds needed to

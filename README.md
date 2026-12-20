@@ -27,10 +27,11 @@ records by one command.
   as many rounds to reach a target.
 - **Robust aggregation stops crude attackers, not subtle ones.** Two sign-flipping clients out of
   six drive FedAvg to AUC 0.298; the coordinate-wise median keeps 0.793. But a backdoor from one
-  ISIC centre out of six makes 82% of triggered lesions "benign" under FedAvg (control: 10%),
-  and the median does not help (92%), while clean accuracy barely changes. FLAME stops model
-  replacement (13%, the control level) but not plain poisoning (79%), which looks like honest
-  training; norm clipping with weak DP lowers both (62% and 54%). One seed each.
+  ISIC centre out of six makes 61% of triggered lesions "benign" under FedAvg (control: 15%),
+  and the median makes it worse (95%), while clean accuracy barely changes. FLAME stops model
+  replacement (13%, the control level) but plain poisoning, which looks like honest training,
+  only on some seeds (24% to 79%), and costs accuracy; norm clipping with weak DP halves model
+  replacement (51% against 100%) but leaves plain poisoning where it was (60%). Three seeds.
 - **Differential privacy gives attacks designed against robust rules room to hide.** ALIE
   (attackers send the honest mean minus z standard deviations) does nothing on Heart without DP:
   honest updates agree so closely that the shift is tiny (every rule 0.80–0.81 at z = 1). With
@@ -132,19 +133,22 @@ FedBN 0.647 [0.60, 0.68]. FedBN recovers the centre FedAvg hurts most (MSK 0.441
 not the overall gap to local training.
 
 Backdoor on Fed-ISIC2019, one centre of six, attack success rate (share of triggered test images
-of other classes predicted benign; one seed) ([`isic2019_backdoor.md`](results/isic2019_backdoor.md)):
+of other classes predicted benign; mean over three seeds)
+([`isic2019_backdoor.md`](results/isic2019_backdoor.md)):
 
 | attack | FedAvg | median | FLAME | clip + weak DP |
 |---|---|---|---|---|
-| none (trigger only, control) | 0.097 | 0.130 | – | – |
-| poisoning half of one centre's images | 0.824 | 0.923 | 0.792 | 0.622 |
-| poisoning plus model replacement (x5) | 1.000 | 0.985 | 0.130 | 0.544 |
+| none (trigger only, control) | 0.145 | 0.143 | – | – |
+| poisoning half of one centre's images | 0.612 | 0.947 | 0.436 | 0.595 |
+| poisoning plus model replacement (x5) | 0.996 | 0.970 | 0.128 | 0.513 |
 
 FLAME and weak DP from [`isic2019_backdoor_defences.md`](results/isic2019_backdoor_defences.md).
-FLAME stops model replacement (0.130, the control level) but not plain poisoning, which looks
-like honest training, and it costs clean accuracy (site-macro balanced accuracy 0.516 against
-0.615 for FedAvg under the same attack). Clipping with weak DP lowers plain poisoning to 0.622
-and model replacement to 0.544, at no cost in accuracy. One seed, untuned defence settings.
+Plain poisoning varies a lot between seeds: 0.48 to 0.82 under FedAvg, 0.24 to 0.79 under
+FLAME. FLAME stops model replacement (0.128, the control level) but stops plain poisoning,
+which looks like honest training, only on some seeds, and it costs clean accuracy (site-macro
+balanced accuracy 0.549 against 0.637 for FedAvg under the same attack). Clipping with weak DP
+halves model replacement (0.513) at no cost in accuracy but does not change plain poisoning.
+The median makes plain poisoning more reliable (0.947, sd 0.024). Untuned defence settings.
 
 ### Personalisation and a survival task
 
