@@ -15,10 +15,12 @@ records by one command.
   lifts Switzerland (30 training patients) from AUC 0.49 alone to 0.93. On Fed-ISIC2019, FedAvg
   with FLamby's settings is below what three of the six centres reach alone (site-macro balanced
   accuracy 0.630 vs 0.666 local, 0.705 pooled).
-- **Personalisation does not beat plain FedAvg where federation already helps everyone.** Ditto
-  lands between local-only training and FedAvg on Fed-Heart-Disease (site-macro AUC 0.792–0.839
-  against 0.839 for FedAvg) and on Fed-TCGA-BRCA (C-index 0.810–0.820 against 0.836), the
-  survival task, where FedAvg matches pooled training (0.825).
+- **Personalisation pays off only where FedAvg hurts some sites.** On Fed-ISIC2019, where
+  FedAvg (balanced accuracy 0.630) falls below local-only training (0.666), Ditto reaches 0.709,
+  level with pooled training (0.705), mostly by recovering the centre FedAvg hurts most (MSK
+  0.441 → 0.695). Where federation already helps everyone, Ditto lands between local-only
+  training and FedAvg: Fed-Heart-Disease (site-macro AUC 0.792–0.839 against 0.839) and
+  Fed-TCGA-BRCA, the survival task (C-index 0.810–0.820 against 0.836).
 - **Pooled metrics mislead on natural splits.** Pooled AUC ranks patients across hospitals with
   different disease prevalence; it ranks local-only training above FedAvg on Heart although
   FedAvg is at least as good at every hospital. We report per-site and site-macro metrics.
@@ -129,8 +131,10 @@ re-split into 6 clients, attackers send −4× their update
 
 Fed-ISIC2019, test balanced accuracy, site-macro ([`isic2019_baselines.md`](results/isic2019_baselines.md)):
 local only 0.666 [0.64, 0.72], centralised 0.705 [0.67, 0.73], FedAvg 0.630 [0.59, 0.67],
-FedBN 0.647 [0.60, 0.68]. FedBN recovers the centre FedAvg hurts most (MSK 0.441 → 0.580) but
-not the overall gap to local training.
+FedBN 0.647 [0.60, 0.68], Ditto (λ = 0.1, not tuned) 0.709 [0.66, 0.75]. FedBN recovers part of
+the centre FedAvg hurts most (MSK 0.441 → 0.580) but not the overall gap to local training;
+Ditto recovers more (MSK 0.695) and loses only on BCN, the largest centre (0.630 against 0.672
+for FedAvg).
 
 Backdoor on Fed-ISIC2019, one centre of six, attack success rate (share of triggered test images
 of other classes predicted benign; mean over three seeds)
@@ -168,7 +172,8 @@ pooled training unstable (C-index 0.69, seed sd 0.12, against 0.85 at 0.001).
 | centralised | – | – | 0.825 |
 
 On these datasets federation helps every site, so pulling towards the local data only gives
-up some of that help. Validation data could not separate the values of λ on Heart. TCGA's
+up some of that help. On Fed-ISIC2019, where it does not, Ditto is the best method (see the
+ISIC baselines above). Validation data could not separate the values of λ on Heart. TCGA's
 Europe and Canada test sets hold 2 and 1 deaths, so their per-region values mean little.
 
 ### Attacks designed against robust aggregation

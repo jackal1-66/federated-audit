@@ -1,4 +1,4 @@
-Fed-ISIC2019, test balanced accuracy (FLamby settings: EfficientNet-B0, focal loss, Adam). Mean over seeds, 95% bootstrap interval (resampling test samples within each site).
+Fed-ISIC2019, test balanced accuracy (FLamby settings: EfficientNet-B0, focal loss, Adam). Ditto: lambda 0.1, not tuned; each centre scored with its personal model. Mean over seeds, 95% bootstrap interval (resampling test samples within each site).
 
 | | bcn | msk | rosendahl | vidir_modern | vidir_molemax | vienna_dias | site-macro | pooled | seeds |
 |---|---|---|---|---|---|---|---|---|---|
@@ -6,3 +6,4 @@ Fed-ISIC2019, test balanced accuracy (FLamby settings: EfficientNet-B0, focal lo
 | Centralised | 0.730 [0.71, 0.75] | 0.657 [0.60, 0.71] | 0.649 [0.60, 0.69] | 0.757 [0.73, 0.80] | 0.739 [0.65, 0.84] | 0.700 [0.51, 0.80] | 0.705 [0.67, 0.73] | 0.744 [0.73, 0.76] | 3 |
 | FedAvg | 0.672 [0.65, 0.69] | 0.441 [0.40, 0.49] | 0.555 [0.50, 0.60] | 0.628 [0.59, 0.77] | 0.739 [0.65, 0.89] | 0.745 [0.56, 0.84] | 0.630 [0.59, 0.67] | 0.650 [0.63, 0.67] | 3 |
 | FedBN | 0.664 [0.64, 0.68] | 0.580 [0.53, 0.63] | 0.532 [0.48, 0.59] | 0.690 [0.65, 0.73] | 0.732 [0.64, 0.85] | 0.683 [0.42, 0.82] | 0.647 [0.60, 0.68] | 0.628 [0.61, 0.65] | 3 |
+| Ditto | 0.630 [0.61, 0.65] | 0.695 [0.64, 0.75] | 0.690 [0.64, 0.73] | 0.724 [0.69, 0.82] | 0.791 [0.70, 0.94] | 0.725 [0.47, 0.87] | 0.709 [0.66, 0.75] | 0.693 [0.68, 0.71] | 3 |
