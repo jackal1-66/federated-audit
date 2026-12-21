@@ -87,7 +87,8 @@ REPORTS: dict[str, Report] = {
     ),
     "isic2019_baselines": Report(
         "Fed-ISIC2019, test balanced accuracy (FLamby settings: EfficientNet-B0, focal loss, "
-        "Adam). Ditto: lambda 0.1, not tuned; each centre scored with its personal model. "
+        "Adam). Ditto: each centre scored with its personal model; validation could not separate "
+        "lambda 0.1 and 1 (tuning_tune-ditto-isic.md), so both are shown. "
         f"{_BOOT}",
         SiteTable(
             "balanced_accuracy",
@@ -96,7 +97,8 @@ REPORTS: dict[str, Report] = {
                 ("Centralised", "isic2019-centralised"),
                 ("FedAvg", "isic2019-fedavg"),
                 ("FedBN", "isic2019-fedbn"),
-                ("Ditto", "isic2019-ditto"),
+                ("Ditto, lambda 0.1", "isic2019-ditto"),
+                ("Ditto, lambda 1", "isic2019-ditto-lam1"),
             ],
         ),
     ),

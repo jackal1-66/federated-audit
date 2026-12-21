@@ -79,6 +79,12 @@ def _tune(args: argparse.Namespace) -> int:
     if any(c.validation_fraction is None for c in configs):
         print("tune: every variant must set validation_fraction (test data is never used)")
         return 2
+    # the table is named after the config file, which need not be unique across datasets;
+    # refuse before training rather than overwrite another experiment's table
+    out = args.out / f"tuning_{args.config.stem}.md"
+    if out.exists() and not any(f"| {c.name} |" in out.read_text() for c in configs):
+        print(f"tune: {out} holds another experiment's table; rename {args.config.name}")
+        return 2
     _run_configs(args.config, None, args.force, args.jobs)
     rows = []
     for cfg in configs:
@@ -95,7 +101,6 @@ def _tune(args: argparse.Namespace) -> int:
         *[f"| {name} | {mean:.4f} | {std:.4f} |" for mean, std, name in rows],
     ]
     args.out.mkdir(parents=True, exist_ok=True)
-    out = args.out / f"tuning_{args.config.stem}.md"
     out.write_text("\n".join(lines) + "\n")
     print(f"best: {rows[0][2]} ({rows[0][0]:.4f}); table in {out}")
     return 0

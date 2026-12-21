@@ -1,0 +1,16 @@
+# Ditto on Fed-ISIC2019 with lambda 1, the best value on validation data
+# (results/tuning_tune-ditto-isic.md: 0.682 against 0.679 for lambda 0.1 and 0.663 for 0.01;
+# per seed the two best differ by -0.014 to +0.020, so validation cannot separate them). Both
+# are reported; otherwise identical to ditto.yaml.
+name: isic2019-ditto-lam1
+dataset: {name: isic2019}
+model: {name: efficientnet}
+mode: federated
+aggregator: {name: fedavg}
+personalisation: ditto
+ditto_lambda: 1.0
+rounds: 9
+local: {steps: 100, batch_size: 64, lr: 0.0005, optimizer: adam}
+eval_every: 9
+device: cuda
+data_workers: 12

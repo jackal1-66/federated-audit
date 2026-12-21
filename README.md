@@ -16,9 +16,9 @@ records by one command.
   with FLamby's settings is below what three of the six centres reach alone (site-macro balanced
   accuracy 0.630 vs 0.666 local, 0.705 pooled).
 - **Personalisation pays off only where FedAvg hurts some sites.** On Fed-ISIC2019, where
-  FedAvg (balanced accuracy 0.630) falls below local-only training (0.666), Ditto reaches 0.709,
-  level with pooled training (0.705), mostly by recovering the centre FedAvg hurts most (MSK
-  0.441 → 0.695). Where federation already helps everyone, Ditto lands between local-only
+  FedAvg (balanced accuracy 0.630) falls below local-only training (0.666), Ditto reaches
+  0.703–0.709 for both values of λ that validation could not separate, level with pooled
+  training (0.705), mostly by recovering the centre FedAvg hurts most (MSK 0.441 → 0.695). Where federation already helps everyone, Ditto lands between local-only
   training and FedAvg: Fed-Heart-Disease (site-macro AUC 0.792–0.839 against 0.839) and
   Fed-TCGA-BRCA, the survival task (C-index 0.810–0.820 against 0.836).
 - **Pooled metrics mislead on natural splits.** Pooled AUC ranks patients across hospitals with
@@ -131,10 +131,12 @@ re-split into 6 clients, attackers send −4× their update
 
 Fed-ISIC2019, test balanced accuracy, site-macro ([`isic2019_baselines.md`](results/isic2019_baselines.md)):
 local only 0.666 [0.64, 0.72], centralised 0.705 [0.67, 0.73], FedAvg 0.630 [0.59, 0.67],
-FedBN 0.647 [0.60, 0.68], Ditto (λ = 0.1, not tuned) 0.709 [0.66, 0.75]. FedBN recovers part of
-the centre FedAvg hurts most (MSK 0.441 → 0.580) but not the overall gap to local training;
-Ditto recovers more (MSK 0.695) and loses only on BCN, the largest centre (0.630 against 0.672
-for FedAvg).
+FedBN 0.647 [0.60, 0.68], Ditto 0.709 [0.66, 0.75] with λ = 0.1 and 0.703 [0.66, 0.74] with
+λ = 1. Validation could not separate the two λ (0.679 and 0.682;
+[`tuning_tune-ditto-isic.md`](results/tuning_tune-ditto-isic.md)), so both are shown. FedBN
+recovers part of the centre FedAvg hurts most (MSK 0.441 → 0.580) but not the overall gap to
+local training; Ditto recovers more (MSK 0.695 at either λ). With λ = 0.1 it loses on BCN, the
+largest centre (0.630 against 0.672 for FedAvg); the stronger pull of λ = 1 avoids that (0.668).
 
 Backdoor on Fed-ISIC2019, one centre of six, attack success rate (share of triggered test images
 of other classes predicted benign; mean over three seeds)

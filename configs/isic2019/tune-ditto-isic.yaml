@@ -1,0 +1,21 @@
+# Ditto's lambda on Fed-ISIC2019, chosen on validation data only (20% of each centre's training
+# set, stratified by class), with the settings of ditto.yaml. Personal models are scored on the
+# validation data of their own centre.
+name: isic2019-tune-ditto
+dataset: {name: isic2019}
+model: {name: efficientnet}
+mode: federated
+aggregator: {name: fedavg}
+personalisation: ditto
+rounds: 9
+local: {steps: 100, batch_size: 64, lr: 0.0005, optimizer: adam}
+seeds: [0, 1, 2]
+validation_fraction: 0.2
+eval_every: 9
+device: cuda
+data_workers: 12
+grid:
+  variants:
+    - {label: lam0.01, ditto_lambda: 0.01}
+    - {label: lam0.1, ditto_lambda: 0.1}
+    - {label: lam1, ditto_lambda: 1.0}

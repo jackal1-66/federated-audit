@@ -16,8 +16,11 @@
   unstable.
 - Fix: CPU runs using Adam created a CUDA context in every worker (PyTorch's graph-capture check)
   and failed when the GPU was full; CPU-only batches now hide the GPU from their workers.
-- New results: `heart_ditto`, `tcga_brca`; Ditto added to `isic2019_baselines` (0.709, above
-  local-only training at 0.666).
+- New results: `heart_ditto`, `tcga_brca`; Ditto added to `isic2019_baselines` (0.709 with
+  λ = 0.1 and 0.703 with λ = 1, the two values validation could not separate; local-only
+  training 0.666).
+- `tune` refuses to start when its output table belongs to another experiment (the table is
+  named after the config file, which is not unique across datasets).
 - ISIC backdoor and backdoor-defence results now over three seeds, with the standard deviation.
   Seed 0 was the worst case for plain poisoning (FedAvg 0.824; with seeds 1 and 2 the mean is
   0.612), so two one-seed claims did not hold: weak-DP clipping does not lower plain poisoning,

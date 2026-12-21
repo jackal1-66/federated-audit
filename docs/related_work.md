@@ -52,7 +52,8 @@ which is trained as usual. It argues personalisation improves fairness and robus
 Measured: accuracy and its spread across devices on FEMNIST, CelebA and others, under attacks.
 *Difference:* we test it on hospitals where federation helps every site (Heart, TCGA-BRCA) and
 on Fed-ISIC2019, where local training beats FedAvg for half the centres. There, and only
-there, it beats both (balanced accuracy 0.709 against 0.666 local and 0.630 FedAvg).
+there, it beats both (balanced accuracy 0.703–0.709 for two values of λ, against 0.666 local
+and 0.630 FedAvg).
 
 ## Byzantine-robust aggregation
 

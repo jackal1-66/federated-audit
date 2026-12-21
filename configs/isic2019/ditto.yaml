@@ -1,8 +1,8 @@
 # Stage 9: Ditto on Fed-ISIC2019 with FLamby's FedAvg settings (shared model identical to
 # isic2019-fedavg); each centre is evaluated with its personal model, trained for the same 100
 # Adam steps per round with the pull (lambda/2) ||v - w||^2 towards the global model.
-# lambda = 0.1 chosen a priori, not tuned (tuning would cost about 3 GPU hours per value);
-# on Heart the lambdas could not be separated on validation data. Compare with
+# lambda = 0.1 was chosen a priori; validation later could not separate it from lambda 1
+# (results/tuning_tune-ditto-isic.md), which is run in ditto-lam1.yaml. Compare with
 # isic2019-local, isic2019-fedavg and isic2019-fedbn.
 name: isic2019-ditto
 dataset: {name: isic2019}
